@@ -1,0 +1,6 @@
+id,title,category,status,priority,created,updated,description,city,investigators,notes
+CASE-2025-001,Operation Meridian,Financial Fraud,Under Investigation,High,2025-05-10,2025-06-10,Synthetic investigation for financial fraud.,Visakhapatnam,Anika Sharma,
+CASE-2025-002,Project Nightfall,Phishing & Cybercrime,Open,Critical,2025-05-11,2025-06-11,Synthetic investigation for phishing & cybercrime.,Hyderabad,Anika Sharma,
+CASE-2025-003,Case Horizon,Online Harassment,Pending Review,Medium,2025-05-12,2025-06-12,Synthetic investigation for online harassment.,Kolkata,Anika Sharma,
+CASE-2025-004,Operation Cipher,Corporate Data Leakage,Under Investigation,High,2025-05-13,2025-06-13,Synthetic investigation for corporate data leakage.,Kochi,Anika Sharma,
+CASE-2025-005,Routine Device Review,Normal Digital Activity,Closed,Low,2025-05-14,2025-06-14,Synthetic investigation for normal digital activity.,Pune,Anika Sharma,

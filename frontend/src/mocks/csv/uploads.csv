@@ -1,0 +1,11 @@
+id,caseId,name,type,size,hash,status,date,count
+IMP-0-1,CASE-2025-001,extraction-1-1.json,JSON,528384,,Processed,2025-06-01,51
+IMP-0-2,CASE-2025-001,extraction-1-2.json,JSON,532480,,Processed,2025-06-01,51
+IMP-1-1,CASE-2025-002,extraction-2-1.json,JSON,538624,,Processed,2025-06-01,51
+IMP-1-2,CASE-2025-002,extraction-2-2.json,JSON,542720,,Processed,2025-06-01,51
+IMP-2-1,CASE-2025-003,extraction-3-1.json,JSON,548864,,Processed,2025-06-01,51
+IMP-2-2,CASE-2025-003,extraction-3-2.json,JSON,552960,,Processed,2025-06-01,51
+IMP-3-1,CASE-2025-004,extraction-4-1.json,JSON,559104,,Processed,2025-06-01,51
+IMP-3-2,CASE-2025-004,extraction-4-2.json,JSON,563200,,Processed,2025-06-01,51
+IMP-4-1,CASE-2025-005,extraction-5-1.json,JSON,569344,,Processed,2025-06-01,51
+IMP-4-2,CASE-2025-005,extraction-5-2.json,JSON,573440,,Processed,2025-06-01,51

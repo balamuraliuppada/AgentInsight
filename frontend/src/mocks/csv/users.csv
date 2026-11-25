@@ -1,0 +1,4 @@
+id,name,email,role,active,cases
+USR-1,Anika Sharma,admin@agentinsight.demo,Administrator,true,CASE-2025-001; CASE-2025-002; CASE-2025-003; CASE-2025-004; CASE-2025-005
+USR-2,Ravi Verma,investigator@agentinsight.demo,Investigator,true,CASE-2025-001; CASE-2025-002; CASE-2025-003; CASE-2025-004; CASE-2025-005
+USR-3,Farah Khan,reviewer@agentinsight.demo,Reviewer,true,CASE-2025-001; CASE-2025-002; CASE-2025-003; CASE-2025-004; CASE-2025-005

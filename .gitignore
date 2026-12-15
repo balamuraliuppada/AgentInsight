@@ -12,3 +12,7 @@ __pycache__/
 .env.*
 !.env.example
 /datasets/generated-dataset/
+.venv/
+.pytest_cache/
+.local-storage/
+*.dump

@@ -7,6 +7,7 @@ AgentInsight is a B.Tech CSE project for case-based digital forensic analysis. T
 | [frontend/](frontend/README.md) | React and Vite app, API adapters, browser fixtures and frontend tests. Keep `frontend` as the deployment root. |
 | [datasets/](datasets/README.md) | Generator, export scripts, generator tests and CSV samples. Local exports live in `datasets/generated-dataset/`. |
 | [docs/](docs/FRONTEND_PROGRESS.md) | Phase progress and verification records. |
+| [backend/](backend/README.md) | PostgreSQL schema, Alembic migrations, dataset import tools and database tests. |
 
 Run these commands from the repository root with Node.js 20 or newer.
 
@@ -25,4 +26,4 @@ npm --prefix datasets run dataset:generate -- --cases 1 --scale 1 --out generate
 
 Generator paths are relative to `datasets/` when invoked this way. ZIP exports require Python 3. See the [datasets README](datasets/README.md) for formats, presets, and case upload instructions.
 
-The backend and Docker Compose are reserved for Phase 4.
+Phase 4 adds [PostgreSQL 16 with pgvector, migrations and dataset import commands](backend/README.md). The HTTP API remains in Phase 5.

@@ -44,8 +44,9 @@ npm run build
 ## Demonstration behavior
 
 - Five independent cases provide 510 artefacts, ten devices, twenty named participants, fifteen findings, and fifty seed audit events.
-- Uploads check filename extension and size and may compute a genuine SHA-256 digest using Web Crypto in a secure browser context. Parsing, normalization, embeddings, and indexing are simulated and import zero artefacts. UFDR support is planned.
+- Uploads check filename extension and size and may compute a genuine SHA-256 digest using Web Crypto in a secure browser context. Parsing, normalization, embeddings, and indexing are simulated and add three labeled synthetic examples per file to the selected case. File contents are never parsed into evidence. UFDR support is planned.
 - AI retrieval uses deterministic rules and scoped references. Semantic and hybrid search simulate ranking using literal terms. Audit entries are mutable. Reports are synthetic and use the browser print dialog for PDF saving.
+- The phone/account filter accepts masked phone numbers and account IDs such as AC-101. Map time filters use UTC and can span midnight.
 - Map tiles come from OpenStreetMap. Recorded points continue to render when tiles fail. The optional line connects points in timestamp order.
 
 ## Backend integration

@@ -12,11 +12,11 @@
 ## Decisions and pending integration
 
 - The initial demo session opens the dashboard. Logout returns to the sign-in form. Workspace changes are in memory.
-- Ingestion stages and the AI engine run as simulations. Browser Web Crypto calculates file hashes when available. Uploading files does not create evidence records.
+- Ingestion stages and the AI engine run as simulations. Browser Web Crypto calculates file hashes when available. Each demo upload adds three synthetic records to the active case. No file content is parsed.
 - FastAPI integration, production authentication, server-side permissions, UFDR parsing, semantic retrieval, and durable storage are future work.
 
 ## Verification
 
-- ESLint and the automated service tests passed.
+- ESLint and all nine automated tests passed. Regression coverage includes linked finding reviews, UTC filters, identifier matching and simulated imports.
 - Production bundling passed. Vite reports the size of the lazy Plotly chunk.
-- Desktop and mobile browser QA remain unverified because the managed preview relay timed out.
+- Headless Chrome exercised case switching, cited account queries, submitting a pending finding, following citations, importing a file, opening synthetic records in the explorer, theme switching and PDF generation. Map tiles were stubbed. Full keyboard accessibility, print appearance and live tile delivery still need manual checks.

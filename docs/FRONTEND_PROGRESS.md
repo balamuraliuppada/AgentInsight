@@ -47,3 +47,11 @@
 - Separated the generator, dataset tests and local exports into `datasets/`. Moved the existing export directory in place and verified matching paths, sizes and timestamps for all 353 generated files. The generator reads the canonical demo fixtures in `frontend/src/mocks/dataset.js`.
 - Kept the React application, frontend tests and deployment root in `frontend/`. Frontend lint, all nine frontend tests and the production build passed. The existing Plotly chunk-size warning remains.
 - All eight dataset tests passed. A one-case run produced 102 evidence records, a ZIP and standalone JSON, XML and CSV reports, plus 30 separate evaluation questions.
+
+## Frontend operating modes before Phase 5
+
+- Added the Demo Mode and Live Mode selector to the top navigation. The browser remembers the selected mode. Switching prompts before discarding drafts, cancels the outgoing request scope, and remounts its workspace.
+- Services take an explicit data source. The demo workspace stays in memory and its browser session has separate keys. Live sign-in stays in memory and uses only credentials returned by the live API. Live audit writes, evidence upload processing, and password reset require backend support.
+- Demo reports remain labelled in preview and print. The map keeps its evidence markers and coordinates when external tiles fail.
+- ESLint, all 14 automated tests and the production build passed. Headless Chrome verified desktop and mobile layouts at 360, 390, 768 and 1440 pixels, both themes, offline demo and maps, mode persistence, draft confirmation, report marking, connection failure and retry, separate authentication and cases, and cancellation of a delayed live response.
+- Browser Live Mode checks used stubbed API responses. The actual FastAPI endpoints and Vercel deployment were outside this verification. The existing Plotly bundle-size warning remains.

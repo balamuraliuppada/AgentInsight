@@ -1,6 +1,6 @@
-import {http,list,mock} from './client.js';
-export async function getEntities(caseId){
- if(!mock)return (await http.get('/entities',{params:{caseId}})).data;
+import { list } from './client.js';
+export async function getEntities(caseId, source){
+ if (source.mode === 'live') return source.rows('/entities', { caseId });
  if(!caseId)return [];
  const entities=new Map();
  function add(name,type,row){
@@ -8,7 +8,7 @@ export async function getEntities(caseId){
   if(!entities.has(id))entities.set(id,{id,name,type,records:[]});
   entities.get(id).records.push(row);
  }
- for(const row of await list('evidence',caseId)){
+ for(const row of await list('evidence', caseId, source)){
   row.participants.forEach(p=>add(p,'Person',row));
   add(row.deviceId,'Device',row);
   add(row.timestamp.slice(0,10),'Date',row);

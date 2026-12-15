@@ -21,7 +21,7 @@ Open the Vite URL printed in the terminal. The first visit opens an Administrato
 | Investigator | investigator@agentinsight.demo | Demo2025! |
 | Reviewer | reviewer@agentinsight.demo | Demo2025! |
 
-Frontend authentication and access checks demonstrate interface behavior. Real authentication, role enforcement, case authorization, and password recovery require backend implementation. The shared demo password is public fixture data. Mock workspace edits live in memory and reset on reload. The session and UI preferences use browser storage.
+Demo authentication and access checks demonstrate interface behavior. Production role enforcement, case authorization, and password recovery require the backend. The shared demo password is public fixture data. Demo edits live in memory and reset on reload. The demo session and UI preferences use browser storage.
 
 ## Checks
 
@@ -53,9 +53,23 @@ npm run build
 
 Use `frontend` as the deployment root, `npm run build` as the build command, and `dist` as the output directory. Dataset generation and case package formats are documented in the [datasets README](../datasets/README.md). For phase verification, see the [project progress log](../docs/FRONTEND_PROGRESS.md).
 
-## Backend integration
+## Operating modes
 
-Set `VITE_API_BASE_URL` and switch `VITE_USE_MOCK_API` to `false` after implementing the FastAPI contract. The current adapters suggest endpoints for list and write operations, authentication, search, investigation, entities, relationships, and timeline. Confirm pagination, resource schemas, validation, and error formats before connecting a live deployment.
+Use **Demo Mode** or **Live Mode** in the top navigation. Demo opens by default and runs on Vercel or locally without a backend. The browser remembers the last mode in local storage. A switch prompts when there are unsaved changes, cancels requests from the old mode, and opens a fresh workspace for the selected source. Demo data and the demo session remain separate from Live Mode. Live sign-in starts fresh after a switch away or a page refresh. Demo reports retain their demonstration label in preview and print.
+
+| Build-time setting | Default | Purpose |
+| --- | --- | --- |
+| `VITE_DATA_MODE` | `demo` | Initial mode when no preference is saved. A deployment can opt into `live`. |
+| `VITE_API_BASE_URL` | `http://localhost:8000/api/v1` | Public backend base URL for Live Mode. |
+| `VITE_API_HEALTH_PATH` | `/health` | Health path appended to the API base URL. |
+
+The runtime selector replaces `VITE_USE_MOCK_API`. Leave the mode default unchanged for a standalone Vercel deployment. Configure an HTTPS API URL and the frontend origin in backend CORS when deploying Live Mode. Treat all Vite variables as public.
+
+## Phase 5 adapter contract
+
+The Live Mode adapter is prepared for future FastAPI endpoints. The health route should return successful JSON such as `{"status":"ok"}`. Connecting, Connected and Unavailable describe the health check. A failed check offers **Retry Connection** and **Switch to Demo Mode**. Unsupported feature endpoints show an error and never substitute demo records.
+
+The provisional `POST /auth/login` adapter accepts `{email,password}` and expects `{user,access_token}`. The bearer stays in memory and is attached only to live API requests that require authentication. Live list endpoints currently expect JSON arrays of the existing frontend record shapes. CRUD, search and investigation paths are adapters to verify against the eventual FastAPI contract. The live investigator expects `{answer,evidenceIds}` and renders only references present in the active case. Live evidence uploads and password reset stay unavailable until their endpoints and contracts exist. Audit events for live operations belong on the server.
 
 The backend must own authentication, permissions, tenant and case scoping, upload jobs, one-way audit storage, original evidence custody, indexing, and evidence-linked model output. Configure credentials, model keys, PostgreSQL, pgvector, and LangChain on the backend.
 

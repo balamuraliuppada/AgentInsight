@@ -16,8 +16,9 @@ import {
   download,
   useDebounce,
 } from '../components/UI.jsx';
+import { useUnsavedChanges } from '../context/DataMode.jsx';
 import { useWorkspace } from '../context/Workspace.jsx';
-import { delay, uid } from '../services/client.js';
+import { delay, isAborted, uid } from '../services/client.js';
 import { search } from '../services/searchService.js';
 const modes = ['Exact', 'Keyword', 'Semantic', 'Hybrid'];
 const categories = [
@@ -190,7 +191,7 @@ export function Evidence() {
   return <Explorer key={caseId} />;
 }
 function Explorer() {
-  const { caseId, scoped, write, user } = useWorkspace(),
+  const { caseId, scoped, write, user, source } = useWorkspace(),
     [params, setParams] = useSearchParams();
   const records = scoped('evidence'),
     [filters, setFilters] = useState({}),
@@ -205,7 +206,7 @@ function Explorer() {
     bookmarks = scoped('bookmarks');
   useEffect(() => {
     let live = true;
-    search(caseId, { ...filters, query: text })
+    search(caseId, { ...filters, query: text }, source)
       .then((result) => {
         if (live) {
           setRows(result);
@@ -221,7 +222,7 @@ function Explorer() {
     return () => {
       live = false;
     };
-  }, [caseId, filters, text]);
+  }, [caseId, filters, text, source]);
   const setFilter = (key, value) => setFilters((previous) => ({ ...previous, [key]: value }));
   const select = (row) => setParams({ record: row.id });
   async function bookmark() {
@@ -235,7 +236,7 @@ function Explorer() {
       );
       toast.success(existing?.active ? 'Bookmark removed' : 'Evidence bookmarked');
     } catch (err) {
-      toast.error(err.message);
+      if (!isAborted(err)) toast.error(err.message);
     }
   }
   async function add(finding) {
@@ -255,7 +256,7 @@ function Explorer() {
       setAttach(false);
       toast.success('Evidence attached');
     } catch (err) {
-      toast.error(err.message);
+      if (!isAborted(err)) toast.error(err.message);
     }
   }
   const columns = [
@@ -408,7 +409,7 @@ export function AdvancedSearch() {
   return <SearchWorkspace key={caseId} />;
 }
 function SearchWorkspace() {
-  const { caseId, setCaseId, allowedCases, scoped, write } = useWorkspace(),
+  const { caseId, setCaseId, allowedCases, scoped, write, source, demo } = useWorkspace(),
     [params, setParams] = useSearchParams(),
     navigate = useNavigate();
   const [filters, setFilters] = useState({}),
@@ -422,7 +423,7 @@ function SearchWorkspace() {
   useEffect(() => {
     let live = true;
     const start = performance.now();
-    search(caseId, { ...filters, query: text, mode })
+    search(caseId, { ...filters, query: text, mode }, source)
       .then((result) => {
         if (live) {
           setError('');
@@ -436,7 +437,7 @@ function SearchWorkspace() {
     return () => {
       live = false;
     };
-  }, [caseId, filters, text, mode]);
+  }, [caseId, filters, text, mode, source]);
   async function saveSearch() {
     try {
       await write(
@@ -446,7 +447,7 @@ function SearchWorkspace() {
       );
       toast.success('Search saved');
     } catch (err) {
-      toast.error(err.message);
+      if (!isAborted(err)) toast.error(err.message);
     }
   }
   const columns = [
@@ -511,7 +512,7 @@ function SearchWorkspace() {
           />
         </div>
       </Panel>
-      {['Semantic', 'Hybrid'].includes(mode) && (
+      {demo && ['Semantic', 'Hybrid'].includes(mode) && (
         <div className="notice">
           Simulated ranking uses literal term overlap. Semantic retrieval will require the backend.
         </div>
@@ -563,7 +564,7 @@ export function Upload() {
   return <UploadQueue key={caseId} />;
 }
 function UploadQueue() {
-  const { caseId, setCaseId, allowedCases, scoped, write, user } = useWorkspace();
+  const { caseId, setCaseId, allowedCases, scoped, write, user, demo } = useWorkspace();
   const [files, setFiles] = useState([]),
     [jobs, setJobs] = useState([]),
     [device, setDevice] = useState(''),
@@ -571,6 +572,7 @@ function UploadQueue() {
     [preview, setPreview] = useState(null),
     [controller, setController] = useState(null);
   useEffect(() => () => controller?.abort(), [controller]);
+  useUnsavedChanges(busy || files.some(item => !jobs.some(job => job.id === item.id && job.status === 'Processed')));
   function enqueue(items) {
     setFiles((previous) => [
       ...previous,
@@ -585,11 +587,11 @@ function UploadQueue() {
           extension(file) === 'zip' ? 'ZIP archive selected.' : await file.slice(0, 2500).text(),
       });
     } catch (err) {
-      toast.error(err.message);
+      if (!isAborted(err)) toast.error(err.message);
     }
   }
   async function run(items) {
-    if (!caseId || !items.length || busy) return;
+    if (!demo || !caseId || !items.length || busy) return;
     const abort = new AbortController(),
       active = caseId;
     setController(abort);
@@ -652,6 +654,7 @@ function UploadQueue() {
       setController(null);
     }
   }
+  if (!demo) return <><Heading title="Evidence Upload" description="Import case evidence."/><Panel><p role="status">Live evidence upload is unavailable. The backend upload endpoint is pending.</p></Panel></>;
   if (user.role === 'Reviewer')
     return (
       <Heading

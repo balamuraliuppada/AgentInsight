@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { evidence, cases } from '../src/mocks/dataset.js';
-import { list, save } from '../src/services/client.js';
+import { createDataSource, list, save } from '../src/services/client.js';
 import { filterRecords, search } from '../src/services/searchService.js';
 import {
   explain,
@@ -9,6 +9,7 @@ import {
   questions,
 } from '../src/services/investigationService.js';
 
+const source = createDataSource('demo');
 const caseId = cases[0].id;
 const records = evidence.filter((row) => row.caseId === caseId);
 
@@ -68,17 +69,17 @@ test('demo imports create case-specific searchable records exactly once', async 
     name: 'example.csv',
     date: '2025-08-01T10:00:00Z',
   };
-  const result = await save('uploads', upload);
+  const result = await save('uploads', upload, source);
   assert.equal(result.count, 3);
-  const rows = await search(caseId, { query: '[Simulated]' });
+  const rows = await search(caseId, { query: '[Simulated]' }, source);
   assert.equal(rows.length, 3);
   assert.equal(new Set(rows.map((r) => r.id)).size, 3);
   assert.ok(
     rows.every((r) => r.sourceFile === upload.name && r.caseId === caseId),
   );
   assert.ok(
-    (await list('devices', caseId)).some((d) => d.id === rows[0].deviceId),
+    (await list('devices', caseId, source)).some((d) => d.id === rows[0].deviceId),
   );
-  assert.deepEqual(await search(cases[1].id, { query: '[Simulated]' }), []);
-  await assert.rejects(save('uploads', upload), /already/);
+  assert.deepEqual(await search(cases[1].id, { query: '[Simulated]' }, source), []);
+  await assert.rejects(save('uploads', upload, source), /already/);
 });

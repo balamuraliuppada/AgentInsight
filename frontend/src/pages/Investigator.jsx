@@ -4,7 +4,8 @@ import { BrainCircuit, Copy, Plus, RotateCcw, Send, Square } from 'lucide-react'
 import toast from 'react-hot-toast';
 import { Empty, EvidenceLink, Heading, Panel, Status, dateTime } from '../components/UI.jsx';
 import { useWorkspace } from '../context/Workspace.jsx';
-import { delay, uid } from '../services/client.js';
+import { useUnsavedChanges } from '../context/DataMode.jsx';
+import { delay, isAborted, uid } from '../services/client.js';
 import { explain, investigate, questions } from '../services/investigationService.js';
 const stages = [
   'Understanding query',
@@ -46,7 +47,7 @@ export function Investigator() {
   return <InvestigationWorkspace key={caseId} />;
 }
 function InvestigationWorkspace() {
-  const { caseId, scoped, write, user } = useWorkspace();
+  const { caseId, scoped, write, user, source, demo } = useWorkspace();
   const [conversation, setConversation] = useState(null),
     [question, setQuestion] = useState(''),
     [thread, setThread] = useState([]),
@@ -55,11 +56,14 @@ function InvestigationWorkspace() {
     [error, setError] = useState('');
   const controller = useRef(null);
   useEffect(() => () => controller.current?.abort(), []);
+  useUnsavedChanges(Boolean(question.trim() || stage));
   const stored = scoped('queries'),
     records = scoped('evidence');
   const answers =
     selected?.evidenceIds.map((id) => records.find((e) => e.id === id)).filter(Boolean) ?? [];
-  const answer = (entry) => explain(entry, records, scoped('findings'));
+  const answer = (entry) => demo ? explain(entry, records, scoped('findings')) : {
+    markdown: entry.answer ?? '', status: entry.status ?? 'Pending Human Review',
+  };
   const validation = selected && answer(selected).status;
   function clear() {
     controller.current?.abort();
@@ -89,11 +93,27 @@ function InvestigationWorkspace() {
     const conversationId = conversation ?? uid('CONV');
     setConversation(conversationId);
     try {
+      if (!demo) {
+        setStage('Requesting investigation');
+        const result = await investigate(caseId, prompt, source, abort.signal);
+        if (abort.signal.aborted) return;
+        if (typeof result?.answer !== 'string' || !Array.isArray(result.evidenceIds)) {
+          throw new Error('The live backend returned an invalid investigation response.');
+        }
+        const entry = {
+          id: replace?.id ?? result.id ?? uid('QUERY'), question: prompt, caseId,
+          answer: result.answer, status: result.status,
+          evidenceIds: result.evidenceIds.filter(id => records.some(record => record.id === id)),
+        };
+        setThread(previous => replace ? previous.map(turn => turn.id === entry.id ? entry : turn) : [...previous, entry]);
+        setSelected(entry);
+        return;
+      }
       let rows = [];
       for (let i = 0; i < stages.length; i++) {
         if (abort.signal.aborted) return;
         setStage(stages[i]);
-        if (i === 2) rows = await investigate(caseId, prompt);
+        if (i === 2) rows = await investigate(caseId, prompt, source, abort.signal);
         await delay(170);
       }
       if (abort.signal.aborted) return;
@@ -115,7 +135,7 @@ function InvestigationWorkspace() {
       );
       setSelected(entry);
     } catch (err) {
-      if (!abort.signal.aborted) setError(err.message);
+      if (!abort.signal.aborted && !isAborted(err)) setError(err.message);
     } finally {
       if (controller.current === abort) {
         controller.current = null;
@@ -133,7 +153,7 @@ function InvestigationWorkspace() {
       );
       toast.success('Investigation query saved');
     } catch (err) {
-      toast.error(err.message);
+      if (!isAborted(err)) toast.error(err.message);
     }
   }
   function response(entry) {
@@ -150,7 +170,7 @@ function InvestigationWorkspace() {
           description: response(entry),
           evidenceIds: entry.evidenceIds,
           queryId: entry.id,
-          source: 'Simulated AI',
+          source: demo ? 'Simulated AI' : 'Investigation response',
           status: 'Pending Human Review',
           notes: '',
           created: new Date().toISOString(),
@@ -160,7 +180,7 @@ function InvestigationWorkspace() {
       );
       toast.success('Finding submitted for human review');
     } catch (err) {
-      toast.error(err.message);
+      if (!isAborted(err)) toast.error(err.message);
     }
   }
   return (
@@ -169,9 +189,6 @@ function InvestigationWorkspace() {
         title="AI Investigator"
         description="Ask case-specific questions and inspect the supporting evidence."
       />
-      <div className="notice">
-        Simulated AI engine. Every evidence excerpt links to a source record in the active case.
-      </div>
       <div className="three-panel">
         <Panel title="Investigation sessions">
           <Button className="w-100 mb-3" onClick={clear}>
@@ -242,7 +259,7 @@ function InvestigationWorkspace() {
                 <div className="message">
                   <div className="toolbar mb-2">
                     <BrainCircuit size={16} />
-                    <strong>Simulated response</strong>
+                    <strong>{demo ? 'Simulated response' : 'Investigation response'}</strong>
                     <Status>{answer(entry).status}</Status>
                   </div>
                   <Answer entry={entry} text={response(entry)} />

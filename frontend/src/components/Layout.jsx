@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Activity,
   Bell,
   BrainCircuit,
   CalendarDays,
@@ -30,6 +29,7 @@ import {
 import { Dropdown } from 'react-bootstrap';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useWorkspace } from '../context/Workspace.jsx';
+import { ModeControl } from './ModeControl.jsx';
 const groups = [
   [
     'Workspace',
@@ -84,7 +84,7 @@ export function Brand() {
   );
 }
 export default function Layout() {
-  const { user, signOut, theme, setTheme, caseId, setCaseId, allowedCases, scoped } =
+  const { user, signOut, theme, setTheme, caseId, setCaseId, allowedCases, scoped, error, refresh } =
     useWorkspace();
   const [collapsed, setCollapsed] = useState(false),
     [mobile, setMobile] = useState(false),
@@ -154,13 +154,6 @@ export default function Layout() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="system-mini">
-            <Activity size={16} />
-            <span>
-              <strong>System operational</strong>
-              <small>Demo environment</small>
-            </span>
-          </div>
           <button
             className="collapse-btn icon-btn"
             title="Toggle sidebar"
@@ -184,6 +177,7 @@ export default function Layout() {
             <ChevronRight size={13} />
             <strong>{entry?.[1] ?? 'Page'}</strong>
           </div>
+          <ModeControl />
           <div className="top-actions">
             <form
               className="global-search search-field"
@@ -279,6 +273,9 @@ export default function Layout() {
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>
+          {error && <div role="alert" className="toolbar mb-3">
+            <span>{error}</span><button className="btn btn-outline-secondary" onClick={refresh}>Retry</button>
+          </div>}
           <Outlet />
         </main>
       </div>

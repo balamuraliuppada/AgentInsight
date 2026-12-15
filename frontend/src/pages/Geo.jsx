@@ -25,7 +25,7 @@ function GeoView() {
     <>
       <Heading
         title="Geospatial Analysis"
-        description="Inspect synthetic location observations and their source records."
+        description="Inspect recorded locations and their source records."
       />
       <Panel className="mb-3">
         <div className="toolbar">
@@ -62,11 +62,11 @@ function GeoView() {
               className="map-canvas"
               attributionControl
             >
-              <TileLayer
+              {tiles && <TileLayer
                 attribution="&copy; OpenStreetMap contributors"
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 eventHandlers={{ tileerror: () => setTiles(false) }}
-              />
+              />}
               {points.map((key) => {
                 const matches = rows.filter((e) => position(e).join(',') === key);
                 return (

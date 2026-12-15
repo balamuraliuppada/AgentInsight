@@ -1,4 +1,4 @@
-import { http, list, mock } from './client.js';
+import { list } from './client.js';
 export const questions = [
   'Find conversations related to financial transactions.',
   'Who communicated most frequently with Person A?',
@@ -69,9 +69,9 @@ export function retrieve(rows, question) {
   }
   return [];
 }
-export async function investigate(caseId, question) {
-  if (!mock) return (await http.post('/investigation', { caseId, question })).data;
-  return caseId ? retrieve(await list('evidence', caseId), question) : [];
+export async function investigate(caseId, question, source, signal) {
+  if (source.mode === 'live') return source.request('POST', '/investigation', { data: { caseId, question }, signal });
+  return caseId ? retrieve(await list('evidence', caseId, source), question) : [];
 }
 
 export function explain(entry, records, findings = []) {

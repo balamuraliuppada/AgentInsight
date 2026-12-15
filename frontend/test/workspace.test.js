@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {cases,devices,evidence,findings,audits,types} from '../src/mocks/dataset.js';
+import {createDataSource} from '../src/services/client.js';
 import {login} from '../src/services/authService.js';
 import {filterRecords,search} from '../src/services/searchService.js';
 import {investigate,retrieve} from '../src/services/investigationService.js';
 import {getEntities} from '../src/services/entityService.js';
 import {graphElements} from '../src/services/graphService.js';
 import {getTimeline} from '../src/services/timelineService.js';
+
+const source=createDataSource('demo');
 
 test('dataset satisfies coverage and referential integrity',()=>{
  assert.equal(cases.length,5);
@@ -21,29 +24,29 @@ test('dataset satisfies coverage and referential integrity',()=>{
 });
 test('mock login resolves demo roles and rejects incorrect passwords',async()=>{
  for(const [account,role] of [['admin','Administrator'],['investigator','Investigator'],['reviewer','Reviewer']]){
-  assert.equal((await login(account+'@agentinsight.demo','Demo2025!')).role,role);
+  assert.equal((await login(account+'@agentinsight.demo','Demo2025!', source)).role,role);
  }
- await assert.rejects(login('admin@agentinsight.demo','incorrect'));
+ await assert.rejects(login('admin@agentinsight.demo','incorrect', source));
 });
 test('search applies source, case, participant, query and date constraints',async()=>{
- const rows=await search(cases[0].id,{query:'transfer receipt',mode:'Exact',type:'Chat Messages',participant:'Aditi Rao',from:'2025-06-01',to:'2025-06-12'});
+ const rows=await search(cases[0].id,{query:'transfer receipt',mode:'Exact',type:'Chat Messages',participant:'Aditi Rao',from:'2025-06-01',to:'2025-06-12'}, source);
  assert.ok(rows.length>0);
  assert.ok(rows.every(r=>r.caseId===cases[0].id&&r.participants.includes('Aditi Rao')&&r.timestamp.slice(0,10)<='2025-06-12'));
- assert.deepEqual(await search(cases[1].id,{query:'AC-101'}),[]);
- assert.deepEqual(await search(undefined,{query:'transfer'}),[]);
+ assert.deepEqual(await search(cases[1].id,{query:'AC-101'}, source),[]);
+ assert.deepEqual(await search(undefined,{query:'transfer'}, source),[]);
  assert.equal(filterRecords(rows,{device:'not-a-device'}).length,0);
 });
 test('investigation returns deterministic case-local citations and reports empty retrieval',async()=>{
  const question='Find conversations related to financial transactions.';
- const rows=await investigate(cases[0].id,question);
+ const rows=await investigate(cases[0].id,question, source);
  assert.ok(rows.length>0);
  assert.ok(rows.every(r=>r.caseId===cases[0].id&&r.content.includes('transfer receipt')));
  assert.deepEqual(rows,retrieve(evidence.filter(e=>e.caseId===cases[0].id),question));
- assert.deepEqual(await investigate(cases[1].id,question),[]);
- assert.deepEqual(await investigate(cases[0].id,'Where is the missing sculpture?'),[]);
+ assert.deepEqual(await investigate(cases[1].id,question, source),[]);
+ assert.deepEqual(await investigate(cases[0].id,'Where is the missing sculpture?', source),[]);
 });
 test('graph references scoped evidence and timeline is chronologically ordered',async()=>{
- const rows=await getTimeline(cases[0].id),ids=new Set(rows.map(r=>r.id)),elements=graphElements(rows);
+ const rows=await getTimeline(cases[0].id, source),ids=new Set(rows.map(r=>r.id)),elements=graphElements(rows);
  assert.ok(rows.every(r=>r.caseId===cases[0].id));
  assert.deepEqual(rows.map(r=>r.timestamp),rows.map(r=>r.timestamp).sort());
  assert.ok(elements.some(e=>e.data.type==='Communication'));
@@ -70,10 +73,10 @@ test('Indian fixtures keep numbers stable across artefacts and locations scoped 
   assert.ok(locations.every(row=>row.metadata.country==='India'&&row.metadata.city===c.city));
  }
  const number=phoneByName.get('Aditi Rao');
- const matching=await search(cases[0].id,{query:number,mode:'Exact'});
+ const matching=await search(cases[0].id,{query:number,mode:'Exact'}, source);
  assert.ok(matching.some(row=>row.type==='Call Logs'));
  assert.ok(matching.some(row=>row.type==='Contacts'));
- assert.deepEqual(await search(cases[1].id,{query:number,mode:'Exact'}),[]);
- assert.ok((await getEntities(cases[0].id)).some(entity=>entity.name===number&&entity.type==='Phone number'));
+ assert.deepEqual(await search(cases[1].id,{query:number,mode:'Exact'}, source),[]);
+ assert.ok((await getEntities(cases[0].id, source)).some(entity=>entity.name===number&&entity.type==='Phone number'));
  assert.ok(graphElements(evidence.filter(row=>row.caseId===cases[0].id)).some(element=>element.data.label===number));
 });

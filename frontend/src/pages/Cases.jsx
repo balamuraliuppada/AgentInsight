@@ -17,8 +17,9 @@ import {
   dateTime,
   useDebounce,
 } from '../components/UI.jsx';
+import { useUnsavedChanges } from '../context/DataMode.jsx';
 import { useWorkspace } from '../context/Workspace.jsx';
-import { uid } from '../services/client.js';
+import { isAborted, uid } from '../services/client.js';
 const categories = [
   'Financial Fraud',
   'Phishing & Cybercrime',
@@ -30,7 +31,7 @@ const categories = [
 const statuses = ['Open', 'Under Investigation', 'Pending Review', 'Closed', 'Archived'],
   priorities = ['Low', 'Medium', 'High', 'Critical'];
 function CaseForm({ record, onClose }) {
-  const { data, write, user, setCaseId } = useWorkspace();
+  const { data, write, user, setCaseId, demo } = useWorkspace();
   const [form, setForm] = useState(
     record ?? {
       title: '',
@@ -43,6 +44,8 @@ function CaseForm({ record, onClose }) {
     },
   );
   const [busy, setBusy] = useState(false);
+  const [initialForm] = useState(() => JSON.stringify(form));
+  useUnsavedChanges(busy || JSON.stringify(form) !== initialForm);
   const set = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
   async function submit(e) {
     e.preventDefault();
@@ -54,7 +57,7 @@ function CaseForm({ record, onClose }) {
         { ...form, id: record?.id ?? uid('CASE'), created: record?.created ?? now, updated: now },
         record ? 'Case updated' : 'Case created',
       );
-      const assignments = data.users.filter((account) => {
+      const assignments = (demo ? data.users : []).filter((account) => {
         if (account.role === 'Administrator' || account.role === 'Reviewer') return false;
         const shouldHaveCase =
           form.investigators.includes(account.name) || (!record && account.id === user.id);
@@ -72,7 +75,7 @@ function CaseForm({ record, onClose }) {
       toast.success('Case saved');
       onClose();
     } catch (err) {
-      toast.error(err.message);
+      if (!isAborted(err)) toast.error(err.message);
     } finally {
       setBusy(false);
     }
@@ -287,6 +290,7 @@ function CaseOverview() {
   useEffect(() => {
     if (record) setCaseId(id);
   }, [record, id, setCaseId]);
+  useUnsavedChanges(draft !== null && draft !== record?.notes);
   if (!record) return <Empty label="This case is unavailable for your account." />;
   const evidence = data.evidence.filter((e) => e.caseId === id),
     findings = data.findings.filter((f) => f.caseId === id);
@@ -300,7 +304,7 @@ function CaseOverview() {
       );
       toast.success(action);
     } catch (err) {
-      toast.error(err.message);
+      if (!isAborted(err)) toast.error(err.message);
     }
   }
   return (

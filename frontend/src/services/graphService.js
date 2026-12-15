@@ -1,4 +1,4 @@
-import {http,list,mock} from './client.js';
+import { list } from './client.js';
 export function graphElements(rows){
  const nodes=new Map(),edges=new Map();
  function node(name,type,row){
@@ -31,7 +31,7 @@ export function graphElements(rows){
  });
  return [...nodes.values(),...edges.values()].map(data=>({data}));
 }
-export async function getGraph(caseId){
- if(!mock)return (await http.get('/graph',{params:{caseId}})).data;
- return caseId?graphElements(await list('evidence',caseId)):[];
+export async function getGraph(caseId, source){
+ if (source.mode === 'live') return source.rows('/graph', { caseId });
+ return caseId?graphElements(await list('evidence', caseId, source)):[];
 }

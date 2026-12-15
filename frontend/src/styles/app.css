@@ -15,3 +15,27 @@ main{padding:25px 25px 40px;max-width:1720px;margin:auto}.page-heading{display:f
 .skip-link:focus{transform:translateY(0)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media print{.report-document section{break-inside:avoid}.report-document .notice{background:none!important;color:black!important;border-color:#777}.report-document h2,.report-document h3{break-after:avoid}a[href]:after{content:none!important}}
+
+.mode-control{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.mode-toggle{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg);white-space:nowrap}
+.mode-toggle button{border:1px solid transparent;border-radius:6px;padding:5px 9px;background:transparent;color:var(--muted);font:inherit;font-size:.75rem;font-weight:600;line-height:1.25}
+.mode-toggle button[aria-pressed="true"]{border-color:var(--line);background:var(--raised);color:var(--text)}
+.mode-toggle button:hover{color:var(--text);background:var(--surface)}
+.mode-status{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:.7rem;white-space:nowrap}
+.mode-status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.mode-status.connected::before{background:#16a085}
+.mode-status.unavailable::before{background:#e56172}
+.mode-header{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--sidebar)}
+.mode-header+.auth-page{min-height:calc(100vh - 56px)}
+.topbar .breadcrumbs,.topbar .breadcrumbs strong{min-width:0}
+.topbar .breadcrumbs strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-bottom .collapse-btn{margin-left:auto}
+@media(min-width:891px) and (max-width:1080px){.topbar .global-search{display:none}}
+@media(max-width:890px){
+  .topbar{height:auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 8px;padding:7px 9px}
+  .topbar .breadcrumbs{display:none}
+  .topbar .top-actions{grid-column:2;grid-row:1;justify-self:end}
+  .topbar .mode-control{grid-column:1/-1;grid-row:2}
+  .mode-header{padding-inline:12px}
+}
+@media print{.mode-header{display:none!important}}

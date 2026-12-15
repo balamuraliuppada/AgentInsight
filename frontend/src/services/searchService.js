@@ -1,4 +1,4 @@
-import { list, http, mock } from './client.js';
+import { list } from './client.js';
 export function filterRecords(rows, filters = {}) {
   const {
     query = '',
@@ -60,10 +60,10 @@ export function filterRecords(rows, filters = {}) {
     );
   });
 }
-export async function search(caseId, filters) {
-  if (!mock) return (await http.get('/search', { params: { caseId, ...filters } })).data;
+export async function search(caseId, filters, source) {
   if (!caseId) return [];
-  const rows = filterRecords(await list('evidence', caseId), filters);
+  if (source.mode === 'live') return source.rows('/search', { ...filters, caseId });
+  const rows = filterRecords(await list('evidence', caseId, source), filters);
   if (!['Semantic', 'Hybrid'].includes(filters?.mode) || !filters.query?.trim()) return rows;
   const query = filters.query.toLowerCase().trim();
   const terms = [...new Set(query.split(/\s+/))];

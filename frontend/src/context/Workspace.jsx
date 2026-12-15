@@ -1,36 +1,110 @@
-import {createContext,useCallback,useContext,useEffect,useState} from 'react';
-import {list,mock,save,uid} from '../services/client.js';
-import {login} from '../services/authService.js';
-const Workspace=createContext(null);
-const tables=['cases','users','devices','evidence','findings','uploads','audits','reports','queries','bookmarks'];
-export function WorkspaceProvider({children}){
- const [user,setUser]=useState(()=>{const value=sessionStorage.getItem('ai-session');return value?JSON.parse(value):undefined;});
- const [theme,setTheme]=useState(()=>localStorage.getItem('ai-theme')||'dark');
- const [caseId,setCaseId]=useState(()=>sessionStorage.getItem('ai-case')||'CASE-2025-001');
- const [data,setData]=useState(null);
- const [error,setError]=useState('');
- const refresh=useCallback(async()=>{
-  try{const result=await Promise.all(tables.map(async key=>[key,await list(key)]));setData(Object.fromEntries(result));setError('');}
-  catch(err){setError(err.message);}
- },[]);
- useEffect(()=>{refresh();},[refresh]);
- useEffect(()=>{document.documentElement.dataset.bsTheme=theme;localStorage.setItem('ai-theme',theme);},[theme]);
- useEffect(()=>{sessionStorage.setItem('ai-case',caseId);},[caseId]);
- useEffect(()=>{if(user!==undefined)sessionStorage.setItem('ai-session',JSON.stringify(user));},[user]);
- const currentUser=user===undefined
-  ? (mock?data?.users.find(u=>u.role==='Administrator'&&u.active):undefined)
-  : (mock&&user&&data?data.users.find(u=>u.id===user.id&&u.active):user);
- const allowedCases=(data?.cases??[]).filter(c=>currentUser?.role==='Administrator'||currentUser?.cases?.includes(c.id));
- const activeCase=allowedCases.find(c=>c.id===caseId)??allowedCases[0];
- const activeId=activeCase?.id;
- const scoped=key=>(data?.[key]??[]).filter(row=>activeId&&row.caseId===activeId);
- async function write(table,row,action){
-  const result=await save(table,row);
-  if(action)await save('audits',{id:uid('AUD'),time:new Date().toISOString(),user:currentUser?.name,action,caseId:row.caseId??activeId,resource:row.id,status:'Success',details:action});
-  await refresh();
-  return result;
- }
- async function signIn(email,password){setUser(await login(email,password));}
- return <Workspace.Provider value={{user:currentUser,signedOut:user===null,signIn,signOut:()=>setUser(null),theme,setTheme,caseId:activeId,setCaseId,activeCase,allowedCases,data,error,refresh,scoped,write}}>{children}</Workspace.Provider>;
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { isAborted, uid } from '../services/client.js';
+import { login } from '../services/authService.js';
+import { useDataMode } from './DataMode.jsx';
+
+const Workspace = createContext(null);
+const tables = ['cases', 'users', 'devices', 'evidence', 'findings', 'uploads', 'audits', 'reports',
+  'queries', 'bookmarks'];
+
+export function WorkspaceProvider({ children }) {
+  const { source, mode, status } = useDataMode();
+  return <WorkspaceSession key={mode} source={source} status={status}>{children}</WorkspaceSession>;
 }
-export const useWorkspace=()=>useContext(Workspace);
+
+function WorkspaceSession({ source, status, children }) {
+  const demo = source.mode === 'demo';
+  const [user, setUser] = useState(() => {
+    if (!demo) return null;
+    const stored = sessionStorage.getItem('ai-demo-session') ?? sessionStorage.getItem('ai-session');
+    try { return stored === null ? undefined : JSON.parse(stored); } catch { return undefined; }
+  });
+  const [theme, setTheme] = useState(() => localStorage.getItem('ai-theme') || 'dark');
+  const [caseId, setCaseId] = useState(() => demo
+    ? sessionStorage.getItem('ai-demo-case') ?? sessionStorage.getItem('ai-case') ?? 'CASE-2025-001'
+    : undefined);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const requestId = useRef(0);
+  const refresh = useCallback(async () => {
+    if (!demo && (!user || status !== 'Connected')) return;
+    const id = ++requestId.current;
+    try {
+      const entries = await Promise.all(tables.map(async key => [
+        key, !demo && user.role !== 'Administrator' && ['users', 'audits'].includes(key)
+          ? [] : await source.list(key),
+      ]));
+      source.ensureActive();
+      if (requestId.current !== id) return;
+      setData(Object.fromEntries(entries));
+      setError('');
+    } catch (err) {
+      if (requestId.current !== id || isAborted(err)) return;
+      if (!demo && err.status === 401) {
+        source.setLiveToken(undefined);
+        setUser(null);
+        setCaseId(undefined);
+        setData(null);
+      } else if (demo || source.connection() === 'Connected') {
+        setError(err.message);
+      }
+    }
+  }, [demo, source, status, user]);
+  useEffect(() => {
+    refresh();
+    return () => { requestId.current++; };
+  }, [refresh]);
+  useEffect(() => {
+    document.documentElement.dataset.bsTheme = theme;
+    localStorage.setItem('ai-theme', theme);
+  }, [theme]);
+  useEffect(() => {
+    if (!demo) return;
+    if (caseId) sessionStorage.setItem('ai-demo-case', caseId);
+    if (user !== undefined) sessionStorage.setItem('ai-demo-session', JSON.stringify(user));
+  }, [demo, user, caseId]);
+
+  const currentUser = demo
+    ? user === undefined
+      ? data?.users.find(account => account.role === 'Administrator' && account.active)
+      : user && data?.users.find(account => account.id === user.id && account.active)
+    : user;
+  const allowedCases = (data?.cases ?? []).filter(row =>
+    !demo || currentUser?.role === 'Administrator' || currentUser?.cases?.includes(row.id));
+  const activeCase = allowedCases.find(row => row.id === caseId) ?? allowedCases[0];
+  const activeId = activeCase?.id;
+  const scoped = table => (data?.[table] ?? []).filter(row => activeId && row.caseId === activeId);
+  async function write(table, row, action) {
+    const result = await source.save(table, row);
+    if (demo && action) await source.save('audits', {
+      id: uid('AUD'), time: new Date().toISOString(), user: currentUser?.name, action,
+      caseId: row.caseId ?? activeId, resource: row.id, status: 'Success', details: action,
+    });
+    await refresh();
+    source.ensureActive();
+    return result;
+  }
+  async function signIn(email, password) {
+    const account = await login(email, password, source);
+    source.ensureActive();
+    setUser(account);
+  }
+  function signOut() {
+    requestId.current++;
+    if (!demo) {
+      source.setLiveToken(undefined);
+      setData(null);
+      setCaseId(undefined);
+      setError('');
+    }
+    setUser(null);
+  }
+  return (
+    <Workspace.Provider value={{ source, demo, user: currentUser, signedOut: user === null, signIn,
+      signOut, theme, setTheme, caseId: activeId, setCaseId, activeCase, allowedCases, data, error,
+      refresh, scoped, write }}>
+      {children}
+    </Workspace.Provider>
+  );
+}
+export const useWorkspace = () => useContext(Workspace);

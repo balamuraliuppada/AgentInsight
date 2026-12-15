@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 export const exportFormats = ['json', 'jsonl', 'csv', 'xml', 'zip'];
 
-async function writeHashed(path, chunks) {
+export async function writeHashed(path, chunks) {
   const hash = createHash('sha256');
   const hashing = new Transform({
     transform(chunk, encoding, done) {
@@ -57,7 +57,7 @@ function csvCell(value) {
   return '"' + string.replaceAll('"', '""') + '"';
 }
 
-function* csvRows(rows) {
+export function* csvRows(rows) {
   const columns = new Set();
   for (const row of rows) for (const field of Object.keys(row)) columns.add(field);
   yield [...columns].map(csvCell).join(',') + '\r\n';
@@ -67,10 +67,11 @@ function* csvRows(rows) {
 const escapeXml = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
-function* xmlReport(header, tables) {
+export function* xmlReport(header, tables, caseReport = false) {
   yield '<?xml version="1.0" encoding="UTF-8"?>\n';
-  yield `<SyntheticForensicReport schemaVersion="${header.schemaVersion}" synthetic="true">\n`;
-  yield '  <Title>Synthetic forensic report for AgentInsight</Title>\n';
+  const root = caseReport ? 'ForensicExtractionReport' : 'SyntheticForensicReport';
+  yield `<${root} schemaVersion="${header.schemaVersion}" synthetic="true">\n`;
+  yield caseReport ? '  <Title>Forensic extraction report</Title>\n' : '  <Title>Synthetic forensic report for AgentInsight</Title>\n';
   yield '  <Notice>Generated demonstration records. This format has no UFDR compatibility.</Notice>\n';
   yield `  <Configuration encoding="json">${escapeXml(JSON.stringify(header.config))}</Configuration>\n`;
   for (const [table, rows] of tables) {
@@ -84,13 +85,38 @@ function* xmlReport(header, tables) {
     }
     yield '  </Table>\n';
   }
-  yield '</SyntheticForensicReport>\n';
+  yield `</${root}>\n`;
 }
 
-async function fileHash(path) {
+export async function fileHash(path) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest('hex');
+}
+
+export function packageZip(output, archive, files, options = []) {
+  const script = fileURLToPath(new URL('./package-dataset.py', import.meta.url));
+  return promisify(execFile)(process.env.AGENTINSIGHT_PYTHON || 'python', [
+    script, output, archive, ...files, ...options,
+  ]);
+}
+
+export async function writeEvaluation(output, schemaVersion, evaluation, checksums = {}) {
+  async function write(name, content) {
+    checksums[name] = await writeHashed(resolve(output, name), content);
+  }
+  if (schemaVersion === 1) {
+    await write('evaluation.json', [JSON.stringify(evaluation, null, 2) + '\n']);
+  } else {
+    await write('evaluation-questions.jsonl', evaluation.map(({ id, caseId, category, question }) =>
+      JSON.stringify({ id, caseId, category, question }) + '\n'));
+    await write('evaluation-answers.jsonl', evaluation.map(({ id, answerable, expectedAnswer, query }) =>
+      JSON.stringify({ questionId: id, answerable, expectedAnswer, query }) + '\n'));
+    await write('evaluation-relevance.jsonl', evaluation.flatMap(({ id, supportingEvidenceIds, negatives }) =>
+      [...supportingEvidenceIds.map(evidenceId => ({ evidenceId, label: 'supporting' })), ...negatives]
+        .map(label => JSON.stringify({ questionId: id, ...label }) + '\n')));
+  }
+  return checksums;
 }
 
 export async function writeExports(output, data, formats) {
@@ -109,7 +135,6 @@ export async function writeExports(output, data, formats) {
     for (const [table, rows] of tables) await write(`${table}.csv`, csvRows(rows));
   }
   if (formats.includes('zip')) {
-    const script = fileURLToPath(new URL('./package-dataset.py', import.meta.url));
     const reportName = 'synthetic-forensic-report.xml';
     // A ZIP always carries the XML report, plus any other selected corpus files.
     await write(reportName, xmlReport(header, tables));
@@ -122,23 +147,11 @@ export async function writeExports(output, data, formats) {
       sha256: { ...checksums },
     };
     await write('package-info.json', [JSON.stringify(packageInfo, null, 2) + '\n']);
-    await promisify(execFile)(process.env.AGENTINSIGHT_PYTHON || 'python', [
-      script, output, archive, ...Object.keys(checksums),
-    ]);
+    await packageZip(output, archive, Object.keys(checksums));
     checksums[archive] = await fileHash(resolve(output, archive));
   } else if (formats.includes('xml')) {
     await write('synthetic-forensic-report.xml', xmlReport(header, tables));
   }
-  if (schemaVersion === 1) {
-    await write('evaluation.json', [JSON.stringify(evaluation, null, 2) + '\n']);
-  } else {
-    await write('evaluation-questions.jsonl', evaluation.map(({ id, caseId, category, question }) =>
-      JSON.stringify({ id, caseId, category, question }) + '\n'));
-    await write('evaluation-answers.jsonl', evaluation.map(({ id, answerable, expectedAnswer, query }) =>
-      JSON.stringify({ questionId: id, answerable, expectedAnswer, query }) + '\n'));
-    await write('evaluation-relevance.jsonl', evaluation.flatMap(({ id, supportingEvidenceIds, negatives }) =>
-      [...supportingEvidenceIds.map(evidenceId => ({ evidenceId, label: 'supporting' })), ...negatives]
-        .map(label => JSON.stringify({ questionId: id, ...label }) + '\n')));
-  }
+  await writeEvaluation(output, schemaVersion, evaluation, checksums);
   return checksums;
 }

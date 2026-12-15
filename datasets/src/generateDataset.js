@@ -1,5 +1,6 @@
-import * as fixtures from './dataset.js';
+import * as fixtures from '../../frontend/src/mocks/dataset.js';
 import { addBenchmarkScenarios } from './benchmarkScenarios.js';
+import { enrichCaseEvidence, prepareCaseReport } from './caseReportProfile.js';
 
 export const benchmarkSizes = new Map([[1000, 10], [10000, 25], [100000, 50], [500000, 100]]);
 
@@ -134,11 +135,11 @@ export function generateDataset(options = {}) {
     config.caseCount = benchmarkSizes.get(config.size);
   }
   validateOptions(config);
-  const { caseCount, seed, scale, size } = config;
+  const { caseCount, seed, scale, size, caseWise } = config;
   const data = {
-    schemaVersion: benchmark ? 2 : 1,
+    schemaVersion: benchmark || caseWise ? 2 : 1,
     synthetic: true,
-    config: benchmark ? { caseCount, seed, size } : { caseCount, seed, scale },
+    config: { caseCount, seed, ...(benchmark ? { size } : { scale }), ...(caseWise ? { caseWise: true } : {}) },
     types: [...fixtures.types],
     cases: [], users: [], participants: [], devices: [], evidence: [], findings: [], uploads: [], audits: [],
     evaluation: [],
@@ -157,9 +158,14 @@ export function generateDataset(options = {}) {
     const devices = ['Android handset', 'iOS handset'].map((name, i) => ({
       id: 'DEV-' + (index * 2 + i + 1), name, caseId,
     }));
+    const theme = caseWise ? prepareCaseReport(caseRow, people, devices, caseNumber, seed) : undefined;
     const recordsPerCase = benchmark ? size / caseCount : undefined;
     const evidence = makeEvidence(rows, { caseNumber, caseId, people, devices, seed, scale, recordsPerCase });
-    if (benchmark) data.evaluation.push(...addBenchmarkScenarios(evidence, devices, [...people.values()], caseNumber, seed));
+    if (benchmark || caseWise) {
+      const questions = addBenchmarkScenarios(evidence, devices, [...people.values()], caseNumber, seed, theme);
+      if (caseWise) enrichCaseEvidence(evidence, devices, people, questions, seed);
+      data.evaluation.push(...questions);
+    }
     const latest = evidence.reduce((max, row) => row.timestamp > max ? row.timestamp : max, caseRow.updated);
     const ingestionDate = new Date(Date.parse(latest) + 60_000).toISOString();
     const lastAuditDate = new Date(Date.parse(ingestionDate) + 10 * 60_000).toISOString();
@@ -197,7 +203,7 @@ export function generateDataset(options = {}) {
       'AC-' + (100 + caseNumber), 'The sample email and its demo sign-in link.',
       'Stop sending messages to this account.', 'The shared folder.', 'The library books.',
     ][templateIndex];
-    if (!benchmark) data.evaluation.push(
+    if (!benchmark && !caseWise) data.evaluation.push(
       { id: `Q-${caseNumber}-1`, caseId, question: evaluationPrompts[templateIndex],
         answerable: true, expectedAnswer, supportingEvidenceIds: [evidence[0].id] },
       { id: `Q-${caseNumber}-2`, caseId, question: 'What is the serial number of the missing sculpture?',

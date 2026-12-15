@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evidence as demoEvidence } from '../src/mocks/dataset.js';
-import { generateDataset } from '../src/mocks/generateDataset.js';
+import { evidence as demoEvidence } from '../../frontend/src/mocks/dataset.js';
+import { generateDataset } from '../src/generateDataset.js';
 import { validateDataset } from '../scripts/validate-dataset.mjs';
 
 test('default export preserves demo identifiers, content and timestamps', () => {

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.qa/
+.tmp/
+.vite/
+__pycache__/
+*.pyc
+*.tmp
+*.log
+.env
+.env.*
+!.env.example
+/datasets/generated-dataset/

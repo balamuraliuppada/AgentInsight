@@ -1,0 +1,13 @@
+{
+  "name": "agentinsight-datasets",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dataset:generate": "node scripts/generate-dataset.mjs",
+    "test": "node --test"
+  }
+}

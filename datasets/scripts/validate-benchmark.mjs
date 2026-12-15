@@ -48,8 +48,11 @@ export function resolveQuestion(rows, query) {
 }
 
 export function validateBenchmark(data, evidence, participants) {
-  assert.equal(evidence.size, data.config.size, 'Incorrect benchmark size');
-  assert.ok(data.evaluation.length >= 300, 'At least 300 evaluation questions required');
+  if (data.config.size !== undefined) {
+    assert.equal(evidence.size, data.config.size, 'Incorrect benchmark size');
+    assert.ok(data.evaluation.length >= 300, 'At least 300 evaluation questions required');
+  }
+  assert.equal(data.evaluation.length, data.cases.length * 30, 'Incorrect question count');
   assert.equal(new Set(data.evaluation.map(row => row.question)).size, data.evaluation.length, 'Duplicate question text');
   const rowsByCase = new Map(data.cases.map(row => [row.id, []]));
   const owners = new Map(data.devices.map(device => {

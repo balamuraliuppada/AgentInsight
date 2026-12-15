@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rmdir, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { generateDataset } from '../src/mocks/generateDataset.js';
+import { generateDataset } from '../src/generateDataset.js';
 import { writeExports } from '../scripts/dataset-exports.mjs';
 import { validateDataset } from '../scripts/validate-dataset.mjs';
 

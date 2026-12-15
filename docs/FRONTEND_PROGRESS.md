@@ -35,3 +35,15 @@
 - Generated exactly 1,000, 10,000, 100,000 and 500,000 evidence records. These runs produced 300, 750, 1,500 and 3,000 evaluation questions, respectively.
 - Parsed JSON, JSONL, CSV and synthetic XML exports. Checked ZIP contents and checksum integrity, including the 100,000-record package. Verified all manifest hashes and byte-for-byte repeatability across the five formats in the 1,000-record run.
 - All 15 automated tests and ESLint passed. The benchmark work leaves the frontend application and demo fixtures unchanged. See the README for commands, schemas and limitations.
+
+### Case-wise report verification
+
+- Generated 100 independent case ZIPs with 500,000 evidence records under `generated-dataset/case-wise`. Verified every archive's entries, record counts, SHA-256 checksums, device ownership, case isolation and source references. Compared the evidence and provenance identifiers with the existing 500,000-record corpus.
+- Exported 3,000 matching research questions and their answer keys and relevance labels separately. The case archive allowlist excludes evaluation data, system users, audit logs and predefined findings.
+- All 17 tests and ESLint passed. The integration test verified byte-identical repeat ZIPs and consistent standalone JSON, XML and CSV records across ten cases. A fresh bulk 1,000-record run reproduced the previously verified manifest.
+
+## Repository organization before Phase 4
+
+- Separated the generator, dataset tests and local exports into `datasets/`. Moved the existing export directory in place and verified matching paths, sizes and timestamps for all 353 generated files. The generator reads the canonical demo fixtures in `frontend/src/mocks/dataset.js`.
+- Kept the React application, frontend tests and deployment root in `frontend/`. Frontend lint, all nine frontend tests and the production build passed. The existing Plotly chunk-size warning remains.
+- All eight dataset tests passed. A one-case run produced 102 evidence records, a ZIP and standalone JSON, XML and CSV reports, plus 30 separate evaluation questions.

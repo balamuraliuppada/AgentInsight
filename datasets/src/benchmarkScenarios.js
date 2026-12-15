@@ -14,7 +14,7 @@ function describe(row, content, fields = {}) {
   return row;
 }
 
-export function addBenchmarkScenarios(evidence, devices, people, caseNumber, seed) {
+export function addBenchmarkScenarios(evidence, devices, people, caseNumber, seed, theme) {
   const byType = new Map();
   for (const row of evidence) {
     if (!byType.has(row.type)) byType.set(row.type, []);
@@ -60,7 +60,7 @@ export function addBenchmarkScenarios(evidence, devices, people, caseNumber, see
     }
   }
 
-  return episodeNames.flatMap((name, episode) => {
+  return (theme?.topics ?? episodeNames).flatMap((name, episode) => {
     const reportRef = `JOB-${caseNumber}-${episode + 1}`;
     const confirmation = `CONF-${caseNumber}-${episode + 1}`;
     const otherConfirmation = `CONF-${caseNumber}-D${episode + 1}`;
@@ -78,13 +78,26 @@ export function addBenchmarkScenarios(evidence, devices, people, caseNumber, see
       return describe(row, content, fields);
     }
 
-    const chat = put('Chat Messages', 0, 0, `Please check the email for ${name} reference ${reportRef}.`,
+    const chatText = theme ? `Hi ${peer.name.split(' ')[0]}, can we go over the ${name} this morning? I sent the booking details under ${reportRef}.`
+      : `Please check the email for ${name} reference ${reportRef}.`;
+    const chat = put('Chat Messages', 0, 0, chatText,
       { conversationId: `CHAT-${first.id}-${peer.id}`, reference: reportRef }, peer);
+    if (theme) {
+      const reply = byType.get('Chat Messages')[6 + episode * 2];
+      connect(reply, peer);
+      timestamp(reply, start + 2 * MINUTE);
+      describe(reply, theme.replies[episode], {
+        conversationId: chat.metadata.conversationId, relatedReference: reportRef, senderId: peer.id,
+      });
+    }
     const ambiguous = put('Chat Messages', 1, 1, `The ${name} was confirmed. Meet at the usual place.`,
       { conversationId: `CHAT-${second.id}-${other.id}` }, other);
     const mailDelay = 3 + ((caseNumber + episode + (seed % 5)) % 5);
-    const mail = put('Emails', 0, mailDelay, `Subject: ${name}. Reference ${reportRef}. Confirmation ${confirmation}.`,
+    const mailText = theme ? `Hi ${peer.name.split(' ')[0]}, the booking for the ${name} is confirmed. Use ${confirmation} to open the booking page for reference ${reportRef}. I'll call before I head over. Thanks, ${first.name.split(' ')[0]}`
+      : `Subject: ${name}. Reference ${reportRef}. Confirmation ${confirmation}.`;
+    const mail = put('Emails', 0, mailDelay, mailText,
       { reference: reportRef, confirmation }, peer);
+    if (theme) mail.metadata.subject = `Booking confirmation for ${name}`;
     const decoyMail = put('Emails', 1, 6, `Subject: ${name}. Confirmation ${otherConfirmation}.`,
       { confirmation: otherConfirmation }, other);
     const visit = put('Browser History', 0, 10, `https://example.org/appointments/${confirmation}`,

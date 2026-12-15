@@ -20,6 +20,7 @@ import { useUnsavedChanges } from '../context/DataMode.jsx';
 import { useWorkspace } from '../context/Workspace.jsx';
 import { delay, isAborted, uid } from '../services/client.js';
 import { search } from '../services/searchService.js';
+import { casePath, evidencePage, record as liveRecord } from '../services/live.js';
 const modes = ['Exact', 'Keyword', 'Semantic', 'Hybrid'];
 const categories = [
   'Chat Messages',
@@ -187,8 +188,86 @@ function Detail({ label, value }) {
   );
 }
 export function Evidence() {
-  const { caseId } = useWorkspace();
+  const { caseId, demo } = useWorkspace();
+  if (!demo) return <LiveEvidence key={caseId}/>;
   return <Explorer key={caseId} />;
+}
+function LiveEvidence({advanced = false}) {
+  const {caseId, source, scoped} = useWorkspace();
+  const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState(params.get('q') ?? '');
+  const [category, setCategory] = useState('');
+  const [mode, setMode] = useState('Keyword');
+  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState(null);
+  const [error, setError] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [detailError, setDetailError] = useState('');
+  const [device, setDevice] = useState('');
+  const [participant, setParticipant] = useState('');
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const [application, setApplication] = useState('');
+  const [order, setOrder] = useState('desc');
+  const selected = params.get('record');
+  const text = useDebounce(query);
+  const unavailable = ['Semantic', 'Hybrid'].includes(mode);
+  useEffect(() => {
+    if (!caseId || unavailable) return;
+    let current = true;
+    setPage(null);
+    setError('');
+    evidencePage(source, caseId, {q: text || undefined, category: category || undefined,
+      device_id: device || undefined, participant_id: participant || undefined,
+      start: start ? start + 'T00:00:00Z' : undefined,
+      end: end ? end + 'T23:59:59.999Z' : undefined, application: application || undefined, order, offset, limit: 10})
+      .then(result => {if (current) setPage(result);})
+      .catch(err => {if (current && !isAborted(err)) setError(err.message);});
+    return () => {current = false;};
+  }, [caseId, source, text, category, device, participant, start, end, application, order, offset, unavailable]);
+  useEffect(() => {
+    if (!caseId || !selected) return;
+    const controller = new AbortController();
+    setDetail(null);
+    setDetailError('');
+    source.request('GET', casePath(caseId, '/evidence/' + encodeURIComponent(selected)), {signal: controller.signal})
+      .then(row => setDetail(liveRecord('evidence', row)))
+      .catch(err => {if (!isAborted(err)) setDetailError(err.message);});
+    return () => controller.abort();
+  }, [caseId, selected, source]);
+  const change = setter => value => {setter(value);setOffset(0);};
+  const columns = [{key:'externalId',label:'Evidence ID'}, {key:'timestamp',label:'Recorded at'},
+    {key:'type',label:'Type'}, {key:'application',label:'Application'}, {key:'content',label:'Content'}];
+  return <><Heading title={advanced ? 'Advanced Search' : 'Evidence Explorer'} description="Search evidence in the active case."/>
+    {!caseId ? <Empty label="Select an accessible case."/> : <Panel>
+      <div className="toolbar mb-3">
+        <SearchBox value={query} onChange={change(setQuery)} placeholder="Search evidence"/>
+        {advanced && <Select label="Search mode" options={['Keyword','Semantic','Hybrid']} value={mode} onChange={change(setMode)} all={false}/>}
+        <Select label="All evidence types" options={categories} value={category} onChange={change(setCategory)}/>
+        <Select label="All devices" options={scoped('devices').map(row => ({value:row.id,label:row.name}))}
+          value={device} onChange={change(setDevice)}/>
+        <Select label="All participants" options={scoped('participants').map(row => ({value:row.id,label:row.name}))}
+          value={participant} onChange={change(setParticipant)}/>
+        <Form.Control type="date" aria-label="Recorded from (UTC)" value={start} onChange={event => change(setStart)(event.target.value)}/>
+        <Form.Control type="date" aria-label="Recorded through (UTC)" value={end} onChange={event => change(setEnd)(event.target.value)}/>
+        <Form.Control aria-label="Application" placeholder="Application" value={application} onChange={event => change(setApplication)(event.target.value)}/>
+        <Select label="Recorded order" options={[{value:'desc',label:'Newest first'},{value:'asc',label:'Oldest first'}]}
+          value={order} onChange={change(setOrder)} all={false}/>
+      </div>
+      {unavailable ? <p role="status">Semantic and hybrid search are unavailable in Live Mode.</p> :
+        error ? <p role="alert">{error}</p> : page ? <>
+          <DataTable columns={columns} rows={page.items} onRow={row => setParams({record:row.id})}/>
+          <div className="toolbar mt-3"><Button disabled={offset === 0} onClick={() => setOffset(Math.max(0,offset - 10))}>Previous</Button>
+            <span>{page.total} records</span><Button disabled={offset + 10 >= page.total} onClick={() => setOffset(offset + 10)}>Next</Button></div>
+        </> : <p role="status">Loading evidence…</p>}
+      {selected && <Dialog title={detail?.externalId ?? 'Evidence details'} onClose={() => setParams({})}>
+        {detailError ? <p role="alert">{detailError}</p> : detail ? <>
+          <RecordDetails record={detail}/>
+          <p><strong>SHA-256</strong> <code>{detail.recordSha256}</code></p>
+          <pre>{JSON.stringify(detail.provenance, null, 2)}</pre>
+        </> : <p role="status">Loading record…</p>}
+      </Dialog>}
+    </Panel>}</>;
 }
 function Explorer() {
   const { caseId, scoped, write, user, source } = useWorkspace(),
@@ -405,7 +484,8 @@ function highlight(str, query, mode) {
     .map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
 }
 export function AdvancedSearch() {
-  const { caseId } = useWorkspace();
+  const { caseId, demo } = useWorkspace();
+  if (!demo) return <LiveEvidence key={caseId} advanced/>;
   return <SearchWorkspace key={caseId} />;
 }
 function SearchWorkspace() {
@@ -560,8 +640,56 @@ async function fingerprint(file) {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 export function Upload() {
-  const { caseId } = useWorkspace();
+  const { caseId, demo } = useWorkspace();
+  if (!demo) return <LiveUpload key={caseId} />;
   return <UploadQueue key={caseId} />;
+}
+function LiveUpload() {
+  const {caseId, user, source, refresh} = useWorkspace();
+  const [file, setFile] = useState(null), [sidecars, setSidecars] = useState([]);
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  useUnsavedChanges(busy);
+  async function submit(event) {
+    event.preventDefault();
+    if (!file || !caseId || busy) return;
+    setBusy(true);
+    setMessage('Checking file…');
+    try {
+      if (!['json', 'jsonl', 'csv', 'xml', 'zip'].includes(extension(file)) || !file.size ||
+          file.size + sidecars.reduce((total, item) => total + item.size, 0) > 64 * 1024 ** 2) {
+        throw new Error('Select a supported package up to 64 MB including sidecars.');
+      }
+      const hash = await fingerprint(file);
+      const data = new FormData();
+      data.append('file', file);
+      sidecars.forEach(item => data.append('files', item));
+      setMessage('Uploading…');
+      const result = await source.request('POST', '/cases/' + encodeURIComponent(caseId) + '/uploads', {
+        data, headers: hash ? {'X-Content-SHA256': hash} : {}, timeout: 300000,
+        onUploadProgress: ({loaded, total}) => setMessage(total && loaded >= total
+          ? 'Server processing…' : total ? 'Uploading ' + Math.round(100 * loaded / total) + '%' : 'Uploading…'),
+      });
+      setMessage(result.status + ' · ' + result.evidence_count + ' evidence records');
+      await refresh();
+    } catch (error) {
+      if (!isAborted(error)) setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <><Heading title="Evidence Upload" description="Import a package into the active case."/>
+    <Panel>{!caseId || user.role === 'Reviewer' ? <p>Select a case and sign in with upload permissions.</p> :
+      <Form className="stack" onSubmit={submit}>
+        <Form.Label htmlFor="live-package">Evidence package</Form.Label>
+        <Form.Control id="live-package" type="file" accept=".json,.jsonl,.xml,.csv,.zip" required disabled={busy}
+          onChange={event => {setFile(event.target.files[0]);setSidecars([]);}}/>
+        {file && extension(file) === 'csv' && <><Form.Label htmlFor="live-sidecars">CSV sidecars</Form.Label>
+          <Form.Control id="live-sidecars" type="file" multiple required disabled={busy} accept=".csv,.json"
+            onChange={event => setSidecars(Array.from(event.target.files))}/></>}
+        <Button type="submit" disabled={busy}>Upload evidence</Button>
+      </Form>}
+      {message && <p className="mt-3" role="status">{message}</p>}
+    </Panel></>;
 }
 function UploadQueue() {
   const { caseId, setCaseId, allowedCases, scoped, write, user, demo } = useWorkspace();

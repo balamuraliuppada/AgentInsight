@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Form } from 'react-bootstrap';
@@ -6,16 +6,27 @@ import { Empty, EvidenceLink, Heading, Panel, dateTime } from '../components/UI.
 import { useWorkspace } from '../context/Workspace.jsx';
 import { EvidenceFilters } from './Evidence.jsx';
 import { filterRecords } from '../services/searchService.js';
+import {evidencePage} from '../services/live.js';
 export function Geo() {
   const { caseId } = useWorkspace();
   return <GeoView key={caseId} />;
 }
 function GeoView() {
-  const { scoped } = useWorkspace();
+  const { scoped, demo, source, caseId } = useWorkspace();
   const [filters, setFilters] = useState({}),
     [tiles, setTiles] = useState(true),
     [sequence, setSequence] = useState(false);
-  const locations = scoped('evidence').filter((e) => e.type === 'Location Records');
+  const [live, setLive] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (demo || !caseId) return;
+    let active = true;
+    evidencePage(source, caseId, {limit:200}, '/locations')
+      .then(page => {if (active) setLive(page.items);})
+      .catch(err => {if (active) setError(err.message);});
+    return () => {active = false;};
+  }, [demo, caseId, source]);
+  const locations = demo ? scoped('evidence').filter(e => e.type === 'Location Records') : live ?? [];
   const rows = filterRecords(locations, filters).sort((a, b) =>
     a.timestamp.localeCompare(b.timestamp),
   );
@@ -27,6 +38,7 @@ function GeoView() {
         title="Geospatial Analysis"
         description="Inspect recorded locations and their source records."
       />
+      {error && <p role="alert">{error}</p>}
       <Panel className="mb-3">
         <div className="toolbar">
           <EvidenceFilters

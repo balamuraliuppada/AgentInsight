@@ -6,7 +6,7 @@ import {Link,useSearchParams} from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {DataTable,Dialog,Empty,EvidenceLink,Heading,Panel,SearchBox,Select,dateTime,download,useDebounce} from '../components/UI.jsx';
 import {useWorkspace} from '../context/Workspace.jsx';
-import {getEntities} from '../services/entityService.js';
+import {getEntities,getEntity} from '../services/entityService.js';
 import {getGraph} from '../services/graphService.js';
 import {getTimeline} from '../services/timelineService.js';
 import {EvidenceFilters} from './Evidence.jsx';
@@ -20,12 +20,17 @@ function useCaseResult(load,caseId){
 }
 export function Entities(){const {caseId}=useWorkspace();return <EntityView key={caseId}/>;}
 function EntityView(){
- const {caseId}=useWorkspace(),[params]=useSearchParams(),{rows,error}=useCaseResult(getEntities,caseId);
+ const {caseId,demo,source}=useWorkspace(),[params]=useSearchParams(),{rows,error}=useCaseResult(getEntities,caseId);
  const [query,setQuery]=useState(params.get('q')??''),[type,setType]=useState(''),[view,setView]=useState('Table'),[selected,setSelected]=useState(null);
+ async function inspect(entity){
+  if(demo){setSelected(entity);return;}
+  try{setSelected(await getEntity(caseId,entity,source));}
+  catch(err){if(!source.signal.aborted)toast.error(err.message);}
+ }
  const text=useDebounce(query).toLowerCase();
  const filtered=(rows??[]).filter(row=>row.name.toLowerCase().includes(text)&&(!type||row.type===type)).sort((a,b)=>b.records.length-a.records.length);
  return <><Heading title="Entity Analysis" description="Inspect people, identifiers, and devices referenced by case evidence."/><div className="toolbar filterbar"><SearchBox value={query} onChange={setQuery} placeholder="Search entities…"/><Select label="All categories" options={['Person','Phone number','Email address','Account','Organization','Location','URL','Date','Device']} value={type} onChange={setType}/><Select label="Display mode" all={false} options={['Table','Cards']} value={view} onChange={setView}/></div>
- {error?<p role="alert">{error}</p>:!rows?<div className="skeleton"/>:view==='Table'?<Panel><DataTable rows={filtered} columns={[{key:'name',label:'Entity',sort:true},{key:'type',label:'Category',sort:true},{key:'count',label:'Occurrences',render:r=>r.records.length}]} onRow={setSelected}/></Panel>:filtered.length?<div className="card-grid">{filtered.map(e=><Panel key={e.id}><small>{e.type}</small><h2>{e.name}</h2><p>{e.records.length} referenced artefacts</p><Button variant="outline-secondary" onClick={()=>setSelected(e)}>Inspect entity</Button></Panel>)}</div>:<Empty/>}
+ {error?<p role="alert">{error}</p>:!rows?<div className="skeleton"/>:view==='Table'?<Panel><DataTable rows={filtered} columns={[{key:'name',label:'Entity',sort:true},{key:'type',label:'Category',sort:true},{key:'count',label:'Occurrences',render:r=>r.records.length}]} onRow={inspect}/></Panel>:filtered.length?<div className="card-grid">{filtered.map(e=><Panel key={e.id}><small>{e.type}</small><h2>{e.name}</h2><p>{e.records.length} referenced artefacts</p><Button variant="outline-secondary" onClick={()=>inspect(e)}>Inspect entity</Button></Panel>)}</div>:<Empty/>}
  {selected&&<Dialog title={selected.name} onClose={()=>setSelected(null)}><p>{selected.type} · {selected.records.length} referenced artefacts</p><p>Participants in supporting records</p><p className="muted">{[...new Set(selected.records.flatMap(r=>r.participants))].filter(n=>n!==selected.name).join(', ')||'None'}</p><div className="table-responsive" style={{maxHeight:'40vh'}}>{selected.records.map(r=><div className="entity-line" key={r.id}><EvidenceLink id={r.id}/><small>{r.type}</small></div>)}</div>{['Person','Phone number','Location','Device','Account','Organization'].includes(selected.type)&&<Link className="btn btn-outline-secondary mt-3" to={'/graph?node='+encodeURIComponent(selected.id)}>Open in relationship graph</Link>}</Dialog>}</>;
 }
 const nodeStyles={Person:['#659fff','ellipse'],'Phone number':['#f5b66d','round-rectangle'],Account:['#c19cff','diamond'],Device:['#3bddbc','round-rectangle'],Organization:['#fa8fa8','hexagon'],Location:['#70d1fb','triangle']};

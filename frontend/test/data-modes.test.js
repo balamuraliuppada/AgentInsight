@@ -55,7 +55,7 @@ test('live credentials and writes are isolated from demo sessions and records', 
       user: { id: 'live-user', name: 'Live Operator', role: 'Investigator' },
       access_token: 'live-session-token',
     } };
-    if (request.method === 'PUT') return { data: request.data };
+    if (request.method === 'POST') return { data: request.data };
     return { data: [{ id: 'case-shared-id', content: 'Live source record' }] };
   } } });
   await assert.rejects(login('admin@agentinsight.demo', 'Demo2025!', source), /Demo accounts/);
@@ -64,7 +64,7 @@ test('live credentials and writes are isolated from demo sessions and records', 
   assert.equal(account.id, 'live-user');
   assert.equal(traffic[0].headers.Authorization, undefined);
   assert.equal((await search('case-shared-id', {}, source))[0].content, 'Live source record');
-  await source.save('findings', { id: 'case-shared-id', title: 'Live finding' });
+  await source.save('findings', { id: 'F-new', caseId: 'case-shared-id', title: 'Live finding' });
   assert(traffic.slice(1).every(request => request.headers.Authorization === 'Bearer live-session-token'));
   const demo = createDataSource('demo');
   assert(!(await demo.list('findings')).some(row => row.id === 'case-shared-id'));
@@ -77,7 +77,7 @@ test('closing a source cancels pending reads and delayed demo writes', async () 
     signal = config.signal;
     return new Promise(done => { resolve = done; });
   } } });
-  const request = live.list('evidence');
+  const request = live.list('cases');
   const cancelledRead = assert.rejects(request, { name: 'AbortError' });
   live.close();
   assert.equal(signal.aborted, true);

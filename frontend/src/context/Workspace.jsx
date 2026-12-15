@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isAborted, uid } from '../services/client.js';
+import {casePath} from '../services/live.js';
 import { login } from '../services/authService.js';
 import { useDataMode } from './DataMode.jsx';
 
 const Workspace = createContext(null);
-const tables = ['cases', 'users', 'devices', 'evidence', 'findings', 'uploads', 'audits', 'reports',
+const tables = ['cases', 'users', 'devices', 'participants', 'evidence', 'findings', 'uploads', 'audits', 'reports',
   'queries', 'bookmarks'];
 
 export function WorkspaceProvider({ children }) {
@@ -25,15 +26,34 @@ function WorkspaceSession({ source, status, children }) {
     : undefined);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [restoring, setRestoring] = useState(!demo && source.hasSession());
   const requestId = useRef(0);
+  useEffect(() => {
+    if (demo || !source.hasSession() || status !== 'Connected') return;
+    let active = true;
+    source.request('GET', '/auth/me').then(account => {
+      if (active) setUser(account);
+    }).catch(() => {
+      if (active) setUser(null);
+    }).finally(() => {
+      if (active) setRestoring(false);
+    });
+    return () => { active = false; };
+  }, [demo, source, status]);
   const refresh = useCallback(async () => {
     if (!demo && (!user || status !== 'Connected')) return;
     const id = ++requestId.current;
     try {
+      const cases = demo ? null : await source.list('cases');
+      const scope = cases?.find(row => row.id === caseId)?.id ?? cases?.[0]?.id;
       const entries = await Promise.all(tables.map(async key => [
-        key, !demo && user.role !== 'Administrator' && ['users', 'audits'].includes(key)
-          ? [] : await source.list(key),
+        key, demo && key === 'participants' ? [] : key === 'cases' && cases ? cases : !demo && user.role !== 'Administrator' && key === 'users'
+          ? [] : await source.list(key, demo ? undefined : scope),
       ]));
+      if (!demo) {
+        entries.push(['dashboard', await source.request('GET', '/dashboard')]);
+        if (scope) entries.push(['statistics', {...await source.request('GET', casePath(scope,'/statistics')), caseId:scope}]);
+      }
       source.ensureActive();
       if (requestId.current !== id) return;
       setData(Object.fromEntries(entries));
@@ -49,7 +69,7 @@ function WorkspaceSession({ source, status, children }) {
         setError(err.message);
       }
     }
-  }, [demo, source, status, user]);
+  }, [caseId, demo, source, status, user]);
   useEffect(() => {
     refresh();
     return () => { requestId.current++; };
@@ -92,7 +112,7 @@ function WorkspaceSession({ source, status, children }) {
   function signOut() {
     requestId.current++;
     if (!demo) {
-      source.setLiveToken(undefined);
+      source.logout().catch(() => {});
       setData(null);
       setCaseId(undefined);
       setError('');
@@ -100,7 +120,7 @@ function WorkspaceSession({ source, status, children }) {
     setUser(null);
   }
   return (
-    <Workspace.Provider value={{ source, demo, user: currentUser, signedOut: user === null, signIn,
+    <Workspace.Provider value={{ source, demo, user: currentUser, signedOut: user === null && !restoring, signIn,
       signOut, theme, setTheme, caseId: activeId, setCaseId, activeCase, allowedCases, data, error,
       refresh, scoped, write }}>
       {children}

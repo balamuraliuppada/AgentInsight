@@ -1,4 +1,8 @@
 services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3000:80"
   db:
     image: pgvector/pgvector:0.8.2-pg16
     env_file: backend/.env

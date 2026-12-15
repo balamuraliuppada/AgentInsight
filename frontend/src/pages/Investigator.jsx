@@ -43,7 +43,8 @@ function Answer({ entry, text }) {
   );
 }
 export function Investigator() {
-  const { caseId } = useWorkspace();
+  const { caseId, demo } = useWorkspace();
+  if (!demo) return <><Heading title="AI Investigator"/><Panel><p role="status">AI investigation is currently unavailable in Live Mode.</p></Panel></>;
   return <InvestigationWorkspace key={caseId} />;
 }
 function InvestigationWorkspace() {

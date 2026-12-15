@@ -14,7 +14,7 @@ export async function login(email, password, source) {
         typeof token !== 'string' || !token.trim()) {
       throw new Error('The live backend returned an invalid sign-in response.');
     }
-    source.setLiveToken(token);
+    source.setLiveSession(result);
     return user;
   }
   const user = (await source.list('users')).find(account => account.email.toLowerCase() === email.toLowerCase() && account.active);

@@ -1,4 +1,5 @@
 import { list } from './client.js';
+import {casePath, liveList} from './live.js';
 export function graphElements(rows){
  const nodes=new Map(),edges=new Map();
  function node(name,type,row){
@@ -32,6 +33,17 @@ export function graphElements(rows){
  return [...nodes.values(),...edges.values()].map(data=>({data}));
 }
 export async function getGraph(caseId, source){
- if (source.mode === 'live') return source.rows('/graph', { caseId });
+ if (source.mode === 'live') {
+  const [people, edges] = await Promise.all([
+   liveList(source.request, 'participants', caseId),
+   source.rows(casePath(caseId, '/relationships')),
+  ]);
+  const nodes = people.map(person => ({data:{id:person.id,label:person.name,type:'Person',refs:[]}}));
+  const ids = new Set(people.map(person => person.id));
+  return nodes.concat(edges.filter(edge => ids.has(edge.source_id) && ids.has(edge.target_id)).map(edge => ({
+   data:{id:edge.source_id+'|'+edge.target_id,source:edge.source_id,target:edge.target_id,
+    type:'Communication',refs:[],count:edge.communication_count},
+  })));
+ }
  return caseId?graphElements(await list('evidence', caseId, source)):[];
 }

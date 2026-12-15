@@ -1,6 +1,20 @@
 import { list } from './client.js';
+import {evidencePage, liveList} from './live.js';
+export async function getEntity(caseId, entity, source) {
+ const path = '/participants/'+encodeURIComponent(entity.id)+'/communications';
+ const page = entity.type === 'Person'
+  ? await evidencePage(source, caseId, {limit:50}, path)
+  : await evidencePage(source, caseId, {limit:50, device_id:entity.id});
+ return {...entity, count:page.total, records:page.items};
+}
 export async function getEntities(caseId, source){
- if (source.mode === 'live') return source.rows('/entities', { caseId });
+ if (source.mode === 'live') {
+  const [people, devices] = await Promise.all([
+   liveList(source.request, 'participants', caseId), liveList(source.request, 'devices', caseId),
+  ]);
+  return [...people.map(row => ({...row,type:'Person',records:[]})),
+   ...devices.map(row => ({...row,type:'Device',records:[]}))];
+ }
  if(!caseId)return [];
  const entities=new Map();
  function add(name,type,row){

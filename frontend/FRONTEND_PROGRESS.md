@@ -23,3 +23,15 @@
 - Screenshots of all 16 routes were captured in both themes at desktop and mobile sizes. A contact sheet was reviewed, and accessible form labels were corrected on the affected pages. An automated control-name scan passed on the corrected upload, timeline, map, report builder and settings pages.
 - Plotly is loaded lazily using its basic distribution. The dashboard and timeline use scatter traces. The approximately 1.1 MB minified Plotly chunk remains a build warning, and a custom distribution has not been verified.
 - Screen reader software was not available in the test environment. Full screen reader and keyboard workflow testing remain outstanding.
+
+## Phase 3 synthetic dataset generator
+
+- Added a seeded command-line generator with configurable case count and activity volume. Cases use the five existing scenarios with distinct participants, devices and evidence references.
+- Exports a validated JSON corpus, separate evaluation questions and answer keys, and a manifest with counts and SHA-256 digests. Simulated upload entries refer to logical source filenames.
+- Verified the five-case baseline and a 20-case export with 6,040 evidence records and 40 evaluation questions. Repeated exports matched byte for byte, and both manifest digests matched the exported data. All 12 tests and ESLint passed.
+
+### Benchmark verification
+
+- Generated exactly 1,000, 10,000, 100,000 and 500,000 evidence records. These runs produced 300, 750, 1,500 and 3,000 evaluation questions, respectively.
+- Parsed JSON, JSONL, CSV and synthetic XML exports. Checked ZIP contents and checksum integrity, including the 100,000-record package. Verified all manifest hashes and byte-for-byte repeatability across the five formats in the 1,000-record run.
+- All 15 automated tests and ESLint passed. The benchmark work leaves the frontend application and demo fixtures unchanged. See the README for commands, schemas and limitations.

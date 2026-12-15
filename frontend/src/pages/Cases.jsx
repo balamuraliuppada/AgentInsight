@@ -80,16 +80,14 @@ function CaseForm({ record, onClose }) {
   return (
     <Dialog title={record ? 'Edit case' : 'Create case'} onClose={onClose}>
       <Form onSubmit={submit} className="stack">
-        <Form.Group>
-          <Form.Label>Case title</Form.Label>
+        <Form.Group controlId="cases-field-1"><Form.Label>Case title</Form.Label>
           <Form.Control
             required
             value={form.title}
             onChange={(e) => set('title', e.target.value)}
           />
         </Form.Group>
-        <Form.Group>
-          <Form.Label>Description</Form.Label>
+        <Form.Group controlId="cases-field-2"><Form.Label>Description</Form.Label>
           <Form.Control
             as="textarea"
             value={form.description}
@@ -126,7 +124,7 @@ function CaseForm({ record, onClose }) {
             .map((u) => (
               <Form.Check
                 key={u.id}
-                label={u.name}
+                aria-label={u.name} label={u.name}
                 checked={form.investigators.includes(u.name)}
                 onChange={(e) =>
                   set(

@@ -19,4 +19,7 @@
 
 - ESLint and all nine automated tests passed. Regression coverage includes linked finding reviews, UTC filters, identifier matching and simulated imports.
 - Production bundling passed. Vite reports the size of the lazy Plotly chunk.
-- Headless Chrome exercised case switching, cited account queries, submitting a pending finding, following citations, importing a file, opening synthetic records in the explorer, theme switching and PDF generation. Map tiles were stubbed. Full keyboard accessibility, print appearance and live tile delivery still need manual checks.
+- Headless Chrome checked all 16 main routes at 360, 390, 768 and 1440 pixels after layout settled. It verified the skip link receives first keyboard focus, loaded live map tiles, and generated a PDF report. Case list and report print screenshots were inspected. Previous checks covered case switching, citations, findings, synthetic imports and theme switching.
+- Screenshots of all 16 routes were captured in both themes at desktop and mobile sizes. A contact sheet was reviewed, and accessible form labels were corrected on the affected pages. An automated control-name scan passed on the corrected upload, timeline, map, report builder and settings pages.
+- Plotly is loaded lazily using its basic distribution. The dashboard and timeline use scatter traces. The approximately 1.1 MB minified Plotly chunk remains a build warning, and a custom distribution has not been verified.
+- Screen reader software was not available in the test environment. Full screen reader and keyboard workflow testing remain outstanding.

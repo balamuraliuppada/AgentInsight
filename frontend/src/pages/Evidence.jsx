@@ -758,8 +758,7 @@ function UploadQueue() {
               onChange={setCaseId}
               options={allowedCases.map((c) => ({ label: c.title, value: c.id }))}
             />
-            <Form.Group>
-              <Form.Label>Source device information</Form.Label>
+            <Form.Group controlId="evidence-field-1"><Form.Label>Source device information</Form.Label>
               <Form.Control
                 value={device}
                 onChange={(e) => setDevice(e.target.value)}

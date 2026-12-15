@@ -38,7 +38,7 @@ function GeoView() {
           />
           <Form.Check
             type="switch"
-            label="Show recorded sequence"
+            aria-label="Show recorded sequence" label="Show recorded sequence"
             checked={sequence}
             onChange={(e) => setSequence(e.target.checked)}
           />
@@ -65,7 +65,7 @@ function GeoView() {
               <TileLayer
                 attribution="&copy; OpenStreetMap contributors"
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                eventHandlers={{ tileerror: () => setTiles(false), tileload: () => setTiles(true) }}
+                eventHandlers={{ tileerror: () => setTiles(false) }}
               />
               {points.map((key) => {
                 const matches = rows.filter((e) => position(e).join(',') === key);

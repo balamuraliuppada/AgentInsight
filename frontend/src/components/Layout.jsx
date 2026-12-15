@@ -102,6 +102,7 @@ export default function Layout() {
     .sort((a, b) => b[2].length - a[2].length)[0];
   return (
     <div className={'shell ' + (collapsed ? 'collapsed' : '')}>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       {mobile && (
         <button className="scrim" aria-label="Close navigation" onClick={() => setMobile(false)} />
       )}
@@ -277,7 +278,7 @@ export default function Layout() {
             </Dropdown>
           </div>
         </header>
-        <main>
+        <main id="main-content" tabIndex={-1}>
           <Outlet />
         </main>
       </div>

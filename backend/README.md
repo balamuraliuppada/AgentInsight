@@ -84,3 +84,43 @@ pg_restore -h 127.0.0.1 -p 55432 -U agentinsight --exit-on-error -d agentinsight
 Back up `AGENTINSIGHT_STORAGE_DIR` alongside the database during a quiet period. Original case ZIPs are stored at `case-packages/<sha256>.zip` below that directory, and the import row stores the relative key and hash. Use a private local filesystem supporting atomic hard links. A process failure after the archive is saved and before commit can leave an unreferenced file. Review any unreferenced files against a database backup before cleanup. Restore the storage backup at the configured location as well as restoring PostgreSQL.
 
 See the [Phase 4 verification log](../docs/PHASE4_PROGRESS.md) for measured results.
+
+## Phase 5 API
+
+Install the same requirements with Python 3.14. From the repository root, start PostgreSQL using a populated `backend/.env`. Set `JWT_SECRET` to an independently generated secret of at least 32 characters. Set `CORS_ORIGINS` to a comma-separated list of trusted frontend origins. Token lifetimes and the multipart byte limit are configurable in `.env.example`.
+
+```powershell
+docker compose --env-file backend/.env up -d --wait db
+Set-Location backend
+py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip check
+python -m alembic upgrade head
+python -m scripts.create_admin --email admin@example.org --name "Initial Administrator"
+python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+The administrator password is entered through a hidden prompt. Open [Swagger UI](http://127.0.0.1:8000/docs). Use `POST /api/v1/auth/login` to obtain an access token, then use **Authorize** in Swagger. Use `POST /api/v1/cases` to create a case and keep the returned UUID.
+
+```powershell
+$api = 'http://127.0.0.1:8000/api/v1'
+$session = Invoke-RestMethod -Method Post -Uri "$api/auth/login" -ContentType 'application/json' -Body (@{
+  email = (Read-Host 'Administrator email')
+  password = (Read-Host 'Administrator password' -MaskInput)
+} | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($session.access_token)" }
+$case = Invoke-RestMethod -Method Post -Uri "$api/cases" -Headers $headers -ContentType 'application/json' -Body '{"title":"Financial Fraud Review"}'
+$path = '../datasets/generated-dataset/case-wise/CASE-001-Financial-Fraud.zip'
+$hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+curl.exe -H "Authorization: Bearer $($session.access_token)" -H "X-Content-SHA256: $hash" -F "file=@$path" "$api/cases/$($case.id)/uploads"
+Invoke-RestMethod -Uri "$api/cases/$($case.id)/evidence?limit=10" -Headers $headers
+```
+
+Upload a case-wise ZIP, standalone case JSON or XML as `file`. JSONL uses a synthetic dataset header followed by `{table,record}` rows for one case, its participants, devices and evidence. For CSV send `evidence.csv` as `file` and the four files `case.csv`, `participants.csv`, `devices.csv` and `manifest.json` as repeated `files` fields. CSV source bytes are retained together in a ZIP. Other valid originals are retained byte for byte under the recorded hash. A caller-supplied checksum is optional, and ZIP and CSV manifests provide additional file checksums. Upload progress is synchronous in this phase. The response and status endpoint distinguish completed, duplicate and failed attempts. These formats are synthetic AgentInsight reports with no native UFDR parser.
+
+Run `python -m pytest -q` from `backend`. The database cases require `AGENTINSIGHT_TEST_DB=1` and PostgreSQL 16 test credentials for a server that can create and drop uniquely named disposable test databases. Set those environment values for a separate Compose project and port. Keep development databases and their volumes outside the test project. The compatibility tests use existing local Phase 3 exports when present.
+
+The frontend stays on its existing Demo and Live Mode code. Phase 6 must adapt list envelopes, snake_case fields, scoped URLs, mutation methods, refresh/logout, and multipart upload controls. Login returns the existing `{user,access_token}` fields plus `refresh_token` and `token_type`. `/api/v1/health` serves liveness and `/api/v1/ready` verifies PostgreSQL, pgvector and the expected migration.
+
+[Complete Phase 5 routes and verification log](../docs/PHASE5_PROGRESS.md)

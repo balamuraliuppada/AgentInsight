@@ -42,7 +42,8 @@ def source_time(row, key):
 
 @contextmanager
 def package_snapshot(path, storage):
-    require(path.is_file() and path.suffix.lower() == ".zip", "Expected a case ZIP file")
+    suffix = path.suffix.lower()
+    require(path.is_file() and suffix in {".zip", ".json", ".jsonl", ".xml"}, "Unsupported case file")
     root = storage / "case-packages"
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     hash_ = hashlib.sha256()
@@ -60,7 +61,7 @@ def package_snapshot(path, storage):
             os.fsync(target.fileno())
             target.close()
             checksum = hash_.hexdigest()
-            final = root / (checksum + ".zip")
+            final = root / (checksum + suffix)
 
             def retain():
                 try:
@@ -82,7 +83,7 @@ def import_bulk(engine, path: Path, progress=print):
         return _write(engine, spool, manifest, format_, started, progress)
 
 
-def import_case(engine, path: Path, target: UUID, storage: Path, progress=print):
+def import_case(engine, path: Path, target: UUID, storage: Path, progress=print, *, authorize=None, actor=None):
     started = perf_counter()
     with package_snapshot(path, storage) as (temporary, checksum, storage_key, retain):
         with zipfile.ZipFile(temporary) as archive:
@@ -92,10 +93,10 @@ def import_case(engine, path: Path, target: UUID, storage: Path, progress=print)
             with stage(case_records(source)) as spool:
                 progress(f"Staged {spool.counts['evidence']:,} case evidence records")
                 return _write(engine, spool, manifest, "case-zip", started, progress, target=target,
-                              package=(checksum, storage_key, retain))
+                              package=(checksum, storage_key, retain), authorize=authorize, actor=actor)
 
 
-def _write(engine, spool, manifest, format_, started, progress, *, target=None, package=None):
+def _write(engine, spool, manifest, format_, started, progress, *, target=None, package=None, authorize=None, actor=None):
     version, cases, people, devices, sources = validate(spool, manifest, case_package=target is not None)
     fingerprint = spool.fingerprint(version)
     counts = {"cases": len(cases), "evidence": spool.counts["evidence"]}
@@ -104,6 +105,8 @@ def _write(engine, spool, manifest, format_, started, progress, *, target=None, 
         if target is not None:
             require(conn.scalar(sa.select(db.cases.c.id).where(db.cases.c.id == target).with_for_update()),
                     "Target database case does not exist")
+        if authorize is not None:
+            authorize(conn)
         batch = conn.scalar(insert(db.imports).values(
             scope=str(target) if target else "bulk", digest=fingerprint, format=format_, target_case_id=target,
             package_sha256=checksum, storage_key=storage_key, schema_version=version, counts=counts,
@@ -140,6 +143,7 @@ def _write(engine, spool, manifest, format_, started, progress, *, target=None, 
             _write_findings(conn, spool, case_ids)
         conn.execute(db.audits.insert(), [{
             "case_id": case_id, "import_id": batch, "action": "case_package_imported" if target else "bulk_dataset_imported",
+            "actor_id": actor,
             "details": {"sourceCaseId": external, "datasetDigest": fingerprint, "packageSha256": checksum},
         } for external, case_id in case_ids.items()])
         if retain:

@@ -3,6 +3,7 @@ from alembic import op
 from sqlalchemy.schema import CreateIndex, CreateTable, DropTable
 
 from app.models.schema_v1 import metadata
+from app.models.api import API_TABLES
 
 revision = "0001"
 down_revision = None
@@ -13,6 +14,8 @@ depends_on = None
 def upgrade():
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
     for table in metadata.sorted_tables:
+        if table in API_TABLES:
+            continue
         op.execute(CreateTable(table))
         for index in sorted(table.indexes, key=lambda ix: ix.name):
             op.execute(CreateIndex(index))
@@ -49,6 +52,8 @@ def upgrade():
 
 def downgrade():
     for table in reversed(metadata.sorted_tables):
+        if table in API_TABLES:
+            continue
         op.execute(DropTable(table))
     op.execute("DROP FUNCTION agentinsight_check_import_scope()")
     op.execute("DROP FUNCTION agentinsight_protect_forensic_rows()")

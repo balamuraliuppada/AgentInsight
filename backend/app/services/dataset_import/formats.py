@@ -140,18 +140,20 @@ def json_records(stream, *, object_header=True):
         yield "dataset", header
 
 
-def jsonl_records(stream):
+def jsonl_records(stream, *, case_report=False):
     while line := stream.readline(8 * 1024**2 + 1):
         require(len(line) <= 8 * 1024**2, "JSONL record exceeds size limit")
         item = json.loads(line)
         require(isinstance(item, dict), "Invalid JSONL record")
         table = item.get("table")
         require(isinstance(table, str), "Missing JSONL table")
+        if case_report:
+            require(table in {"dataset", "cases", "participants", "devices", "evidence"}, "Unexpected case JSONL table")
         if table in TABLES or table == "dataset":
             yield table, item.get("record")
 
 
-def xml_records(stream):
+def xml_records(stream, *, case_report=False):
     stack = []
     current_table = None
     seen = set()
@@ -160,7 +162,8 @@ def xml_records(stream):
             stack.append(element)
             require(len(stack) <= 4, "Unexpected XML nesting")
             if len(stack) == 1:
-                require(element.tag == "SyntheticForensicReport", "Unsupported bulk XML root")
+                root = "ForensicExtractionReport" if case_report else "SyntheticForensicReport"
+                require(element.tag == root, "Unsupported XML report root")
                 try:
                     version = int(element.attrib.get("schemaVersion", ""))
                 except ValueError as exc:
@@ -168,6 +171,10 @@ def xml_records(stream):
                 yield "dataset", {"schemaVersion": version, "synthetic": element.attrib.get("synthetic") == "true"}
             elif len(stack) == 2 and element.tag == "Table":
                 current_table = element.attrib.get("name")
+                if case_report:
+                    require(current_table in {"case", "participants", "devices", "evidence"}, "Unexpected case XML table")
+                    if current_table == "case":
+                        current_table = "cases"
                 require(current_table not in seen, "Duplicate XML table")
                 seen.add(current_table)
             continue

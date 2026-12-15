@@ -26,4 +26,4 @@ npm --prefix datasets run dataset:generate -- --cases 1 --scale 1 --out generate
 
 Generator paths are relative to `datasets/` when invoked this way. ZIP exports require Python 3. See the [datasets README](datasets/README.md) for formats, presets, and case upload instructions.
 
-Phase 4 adds [PostgreSQL 16 with pgvector, migrations and dataset import commands](backend/README.md). The HTTP API remains in Phase 5.
+The [backend guide](backend/README.md) covers PostgreSQL startup, migrations, Python 3.14 installation, administrator setup, FastAPI startup and case uploads. Swagger UI runs at [localhost:8000/docs](http://127.0.0.1:8000/docs). Frontend integration remains Phase 6 work.

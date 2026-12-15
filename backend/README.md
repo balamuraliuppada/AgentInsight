@@ -1,12 +1,14 @@
 # Phase 4 database and import tools
 
+For the complete backend, use the [Docker startup instructions](#phase-5-api). The database-only commands below support running the import tools on the host.
+
 Use Python 3.11 and Docker Compose. From the repository root, create the environment file and set `PGPASSWORD` to a local secret before starting PostgreSQL. The default port is 55432 and the port binding is local to the host.
 
 ```powershell
 Copy-Item backend/.env.example backend/.env
 # Set PGPASSWORD in backend/.env with your editor.
-docker compose --env-file backend/.env up -d --wait
-docker compose --env-file backend/.env ps
+docker compose up -d --wait db
+docker compose ps
 
 Set-Location backend
 py -3.11 -m venv .venv
@@ -69,8 +71,8 @@ Remove-Item Env:AGENTINSIGHT_TEST_DB
 From the repository root, stop and restart without removing the data volume.
 
 ```powershell
-docker compose --env-file backend/.env stop db
-docker compose --env-file backend/.env up -d --wait db
+docker compose stop db
+docker compose up -d --wait db
 ```
 
 Use PostgreSQL 16 or newer client tools to back up the database and restore into a fresh database. Adjust the port and account to match the environment. The tools prompt for a password if needed.
@@ -87,21 +89,17 @@ See the [Phase 4 verification log](../docs/PHASE4_PROGRESS.md) for measured resu
 
 ## Phase 5 API
 
-Install the same requirements with Python 3.14. From the repository root, start PostgreSQL using a populated `backend/.env`. Set `JWT_SECRET` to an independently generated secret of at least 32 characters. Set `CORS_ORIGINS` to a comma-separated list of trusted frontend origins. Token lifetimes and the multipart byte limit are configurable in `.env.example`.
+From the repository root, copy `backend/.env.example` to `backend/.env` if the file is missing. Keep the existing database name, user and password for an initialized volume. Configure `JWT_SECRET` with an independently generated secret of at least 32 characters if it is missing. To provision the first administrator, set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` with a password of at least 12 characters. The name is optional. Keep the environment file private. Use single quotes around values containing literal dollar signs so Compose preserves them.
 
 ```powershell
-docker compose --env-file backend/.env up -d --wait db
-Set-Location backend
-py -3.14 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m pip check
-python -m alembic upgrade head
-python -m scripts.create_admin --email admin@example.org --name "Initial Administrator"
-python -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+docker compose up -d --build
 ```
 
-The administrator password is entered through a hidden prompt. Open [Swagger UI](http://127.0.0.1:8000/docs). Use `POST /api/v1/auth/login` to obtain an access token, then use **Authorize** in Swagger. Use `POST /api/v1/cases` to create a case and keep the returned UUID.
+Compose loads `backend/.env` into the services. The backend waits for an authenticated PostgreSQL health check at `db:5432`, migrates the schema, provisions the first administrator if configured, and starts Uvicorn. Provisioning skips databases with an existing administrator. You can clear the bootstrap variables after first use or create an account interactively with `docker compose exec backend python -m scripts.create_admin --email admin@example.org --name Administrator`.
+
+The existing `postgres_data` volume and the default evidence directory at `backend/.local-storage` persist across restarts. For a custom existing evidence directory, set `EVIDENCE_HOST_DIR` to its host path in the root `.env` before starting. Set host port overrides `PGPORT` and `API_PORT` in the root `.env` or shell when needed. Compose uses those values for interpolation and uses `backend/.env` for container settings. Defaults are 55432 and 8000 on loopback. Keep the same Compose project name to reuse the existing database volume.
+
+Open [Swagger UI](http://127.0.0.1:8000/docs). Use `POST /api/v1/auth/login` to obtain an access token, then use **Authorize** in Swagger. Use `POST /api/v1/cases` to create a case and keep the returned UUID. Run the upload example below from `backend/`.
 
 ```powershell
 $api = 'http://127.0.0.1:8000/api/v1'

@@ -29,3 +29,7 @@ All routes below start with `/api/v1`. Case-scoped suffixes begin with `/cases/{
 - The frontend is unchanged. Phase 6 must connect the documented endpoint shapes to Live Mode. Demo Mode continues to operate independently. No embedding generation, vector retrieval, AI integration, proprietary UFDR parsing or advanced analytics was added.
 
 [Setup, configuration and upload commands](../backend/README.md)
+
+## Docker deployment
+
+Run `docker compose up -d --build` from the root after configuring `backend/.env`. The Python 3.14 container runs Alembic and optional first administrator provisioning before starting Uvicorn. PostgreSQL keeps the existing named volume. The evidence mount uses the default host storage directory and can be redirected to an existing directory through `EVIDENCE_HOST_DIR`.
